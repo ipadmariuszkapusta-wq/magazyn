@@ -329,7 +329,7 @@
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="config.js?v=8"></script>
 <script>
-const APP_VERSION = "1795863670";
+const APP_VERSION = "1795904061";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 async function checkUpdate(){ try{ const v=(await fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.text())).trim(); if(v && v!==APP_VERSION && !st.co && !batch.length) location.reload(); }catch(e){} }
 setInterval(checkUpdate, 120000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpdate(); });
@@ -1144,7 +1144,7 @@ async function pull(){
       MIEJSCA = MIEJSCA_L[LOKAL] = MIEJSCA_L[LOKAL] || {}; USTAWIL = USTAWIL_L[LOKAL] = USTAWIL_L[LOKAL] || {};
       saveLocs();
     }
-    if(j.kody){ KODY = Object.assign({}, j.kody, pendingKody()); LS.set("vm_kody", KODY); }
+    if(j.kody){ const kk={}; for(const k in j.kody){ const n=/^\d{8,13}$/.test(k) ? k.padStart(14,"0") : k; kk[n]=j.kody[k]; } KODY = Object.assign(kk, pendingKody()); LS.set("vm_kody", KODY); }
     if(j.towary){ NAMES = Object.assign({}, j.towary, pendingNames()); LS.set("vm_names", NAMES); render(); }
     if(Array.isArray(j.wpisy)){
       const pend = queue.filter(q=>!q.typ);
