@@ -345,7 +345,7 @@
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="config.js?v=8"></script>
 <script>
-const APP_VERSION = "1795904061";
+const APP_VERSION = "1796152985";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 async function checkUpdate(){ try{ const v=(await fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.text())).trim(); if(v && v!==APP_VERSION && !st.co && !batch.length) location.reload(); }catch(e){} }
 setInterval(checkUpdate, 120000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpdate(); });
@@ -364,6 +364,8 @@ let mode = LS.get("vm_mode", "ekran"); if(mode==="qr") mode="ekran";
 let OSOBY = LS.get("vm_osoby", []);
 // lokale (kliniki): 001 = Migdałowa 4
 let LOKAL = LS.get("vm_lokal", "001"), LOKALE = LS.get("vm_lokale", {"001":"Migdałowa 4"});
+let JEDNL = LS.get("vm_jednL", {});   // jednostka z zakładki Stany: {lokal:{kod:"opakowanie"|"sztuki"}}
+const jednDom = k => ((JEDNL[LOKAL]||{})[k]) || "";
 let MIEJSCA_L = LS.get("vm_miejscaL", null) || {"001": LS.get("vm_miejsca", {})};
 let USTAWIL_L = LS.get("vm_ustawilL", null) || {"001": LS.get("vm_ustawil", {})};
 let MIEJSCA = MIEJSCA_L[LOKAL] = MIEJSCA_L[LOKAL] || {}, USTAWIL = USTAWIL_L[LOKAL] = USTAWIL_L[LOKAL] || {};
@@ -489,7 +491,7 @@ function handle(raw){
     const p = resolve(code);
     const take = (k, j, newKey)=>{
       const prev2 = {...st};
-      st.co = k || newKey; st.partia = p.partia; st.waznosc = p.waznosc; st.jedn = "";
+      st.co = k || newKey; st.partia = p.partia; st.waznosc = p.waznosc; st.jedn = (k && (j || jednDom(k))) || "";
       renaming = false; if(mode==="ekran"){ st.ile = st.ile || "1"; }
       undo.push(prev2); if(undo.length>30) undo.shift();
       render("co"); say("✓ "+(k ? describe(k) : "nowy produkt")+(p.waznosc?" · ważne do "+p.waznosc:"")+" — "+P(nextStep()), "ok"); if(k) feedback(true);
@@ -892,7 +894,7 @@ $("q").addEventListener("input",()=>doSearch());
 $("res").addEventListener("click",e=>{
   const li=e.target.closest("li.pick"); if(!li) return;
   const k=li.dataset.k; if(!NAMES[k]){ say("Najpierw nadaj temu kodowi nazwę.", "err"); return; }
-  st=empty(); undo=[]; st.co=k; st.ile="1";
+  st=empty(); undo=[]; st.co=k; st.jedn=jednDom(k); st.ile="1";
   setMode("ekran"); render("co"); window.scrollTo({top:0,behavior:"smooth"});
   say("✓ "+NAMES[k]+" — "+P(nextStep()), "ok"); buzz(true);
 });
@@ -918,7 +920,7 @@ function zamSearch(){
 }
 function zamAdd(kod, nazwa){
   const ex = ZAM.items.find(x=>kod ? x.kod===kod : (!x.kod && fold(x.nazwa)===fold(nazwa)));
-  if(ex) ex.ile++; else ZAM.items.push({kod:kod||"", nazwa, ile:1, jedn:"opakowanie"});
+  if(ex) ex.ile++; else ZAM.items.push({kod:kod||"", nazwa, ile:1, jedn:(kod && jednDom(kod)) || "opakowanie"});
   zamSave(); $("zamQ").value=""; $("zamRes").innerHTML=""; zamDraw(); buzz(true);
   say("Dodano: "+nazwa+". Możesz dodać kolejny produkt.", "ok");
 }
@@ -1053,7 +1055,7 @@ $("isQ").addEventListener("input", isSearch);
 $("isRes").addEventListener("click",e=>{
   const li=e.target.closest("li.pick"); if(!li) return;
   const k=li.dataset.k; $("isQ").blur();
-  undo.push({...st}); st.co=k; st.jedn=""; st.ile=st.ile||"1"; renaming=false;
+  undo.push({...st}); st.co=k; st.jedn=jednDom(k); st.ile=st.ile||"1"; renaming=false;
   render("co"); say("✓ "+NAMES[k]+" — "+P(nextStep()), "ok"); buzz(true);
   $("steps").scrollIntoView({behavior:"smooth", block:"start"});
 });
@@ -1167,6 +1169,7 @@ async function pull(){
     const j = await res.json();
     if(Array.isArray(j.osoby)){ const same=JSON.stringify(j.osoby)===JSON.stringify(OSOBY); OSOBY=j.osoby; LS.set("vm_osoby", OSOBY); if(!same){ drawPeople(); render(); } }
     if(Array.isArray(j.lekarze)){ LEKARZE=j.lekarze; LS.set("vm_lekarze", LEKARZE); if(mode==="zamow") zamDraw(); if(mode==="admin" && adPass) adDrawLek(); }
+    if(j.jednL){ JEDNL = j.jednL; LS.set("vm_jednL", JEDNL); }
     if(j.lokale){ LOKALE = j.lokale; LS.set("vm_lokale", LOKALE); drawLokal(); }
     const mL = j.miejscaL || (j.miejsca ? {"001": j.miejsca} : null), uL = j.ustawilL || (j.ustawil ? {"001": j.ustawil} : null);
     if(mL){
