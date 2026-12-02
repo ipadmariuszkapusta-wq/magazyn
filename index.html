@@ -64,6 +64,17 @@
   .seg{display:flex;gap:8px}
   .seg button{flex:1;padding:16px 8px;font-size:17px;font-weight:700;border:2px solid var(--line);background:#fff;border-radius:12px;cursor:pointer}
   .seg button.on{border-color:var(--acc);background:#eff6ff;color:var(--acc)}
+  .seg2{display:flex;gap:8px;margin:8px 0}
+  .seg2 button{flex:1;padding:14px 8px;font-size:16px;font-weight:700;border:2px solid var(--line);background:#fff;border-radius:12px;cursor:pointer}
+  .seg2 button.on{border-color:var(--acc);background:#eff6ff;color:var(--acc)}
+  .stinfo{display:flex;gap:8px;margin:8px 0}
+  .stinfo div{flex:1;background:#f3f4f6;border-radius:10px;padding:8px;text-align:center}
+  .stinfo b{display:block;font-size:22px}
+  .stinfo span{font-size:12px;color:var(--mut)}
+  .stinfo .low{background:#fee2e2;color:#991b1b}
+  #adStCnt input{margin-top:0;font-size:34px;height:64px;padding:0 8px;font-weight:800;border:2px solid var(--line);border-radius:14px}
+  #adStList li{display:flex;align-items:center;gap:8px}
+  #adStList .del{flex:none;width:auto;margin:0;padding:8px 14px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:16px;cursor:pointer}
   .cnt{display:flex;align-items:center;gap:10px}
   .cnt button{width:64px;height:64px;font-size:34px;font-weight:700;border:2px solid var(--line);background:#fff;border-radius:14px;cursor:pointer;line-height:1}
   .cnt input{flex:1;height:64px;font-size:34px;font-weight:800;text-align:center;border:2px solid var(--line);border-radius:14px;min-width:0}
@@ -217,7 +228,7 @@
       <div class="srow"><input id="adPass" type="password" inputmode="numeric" placeholder="Hasło" autocomplete="off"><button class="sm" id="adGo">Wejdź</button></div>
     </div>
     <div id="adBody" hidden>
-      <div class="adtabs" id="adTabs"><button data-t="map">🔗 Kody</button><button data-t="loc">📍 Półki</button><button data-t="os">👤 Osoby</button><button data-t="lek">🩺 Lekarze</button><button data-t="prod">📦 Produkty</button><button data-t="wyd">🧾 Wydania</button></div>
+      <div class="adtabs" id="adTabs"><button data-t="map">🔗 Kody</button><button data-t="loc">📍 Półki</button><button data-t="os">👤 Osoby</button><button data-t="lek">🩺 Lekarze</button><button data-t="stan">📊 Stany</button><button data-t="prod">📦 Produkty</button><button data-t="wyd">🧾 Wydania</button></div>
       <div id="adCamSlot"></div>
       <div class="adsec" data-adtab="map">
         <h3>🔗 Mapowanie kodów z opakowań</h3>
@@ -251,6 +262,23 @@
         <div class="tl">Dodaj lekarza</div>
         <input id="adLekName" placeholder="np. dr Anna Kowalska" autocomplete="off">
         <button class="big ok" id="adLekAdd">➕ Dodaj lekarza</button>
+      </div>
+      <div class="adsec" data-adtab="stan">
+        <h3>📊 Stany magazynowe – liczenie</h3>
+        <div class="hint">Zeskanuj produkt (nasz kod albo kod z opakowania), wpisz ile jest i skanuj następny – policzony produkt sam trafia do paczki. Na koniec <b>Zapisz paczkę</b> (np. po całej półce).</div>
+        <div class="locnow"><div class="v" id="adStNow" style="font-size:17px">— zeskanuj produkt —</div></div>
+        <div id="adStCard" hidden>
+          <div class="stinfo"><div id="adStMin"><b>—</b><span>minimum</span></div><div id="adStOld"><b>—</b><span>ostatni stan</span></div></div>
+          <div class="seg2" id="adStJ"><button data-j="opakowanie">📦 Opakowania</button><button data-j="sztuki">🔹 Sztuki</button></div>
+          <div class="cnt" id="adStCnt"><button id="adStMinus">−</button><input id="adStIn" type="number" inputmode="numeric" min="0" max="99999" placeholder="ile?"><button id="adStPlus">+</button></div>
+          <div class="row"><button class="big ok" id="adStAdd">＋ Dodaj do paczki</button></div>
+        </div>
+        <input id="adStQ" placeholder="…albo wpisz nazwę produktu" autocomplete="off">
+        <ul class="res" id="adStRes"></ul>
+        <div class="tl" id="adStHead">Paczka: 0 pozycji</div>
+        <ul class="adlist" id="adStList"></ul>
+        <button class="big ok" id="adStSave" disabled>💾 Zapisz paczkę</button>
+        <button class="sm cancel" id="adStClear">Wyczyść paczkę</button>
       </div>
       <div class="adsec" data-adtab="prod">
         <h3>📦 Produkty</h3>
@@ -345,7 +373,7 @@
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="config.js?v=8"></script>
 <script>
-const APP_VERSION = "1796152985";
+const APP_VERSION = "1796201847";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 async function checkUpdate(){ try{ const v=(await fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.text())).trim(); if(v && v!==APP_VERSION && !st.co && !batch.length) location.reload(); }catch(e){} }
 setInterval(checkUpdate, 120000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpdate(); });
@@ -366,6 +394,7 @@ let OSOBY = LS.get("vm_osoby", []);
 let LOKAL = LS.get("vm_lokal", "001"), LOKALE = LS.get("vm_lokale", {"001":"Migdałowa 4"});
 let JEDNL = LS.get("vm_jednL", {});   // jednostka z zakładki Stany: {lokal:{kod:"opakowanie"|"sztuki"}}
 const jednDom = k => ((JEDNL[LOKAL]||{})[k]) || "";
+let STANYL = LS.get("vm_stanyL", {});
 let MIEJSCA_L = LS.get("vm_miejscaL", null) || {"001": LS.get("vm_miejsca", {})};
 let USTAWIL_L = LS.get("vm_ustawilL", null) || {"001": LS.get("vm_ustawil", {})};
 let MIEJSCA = MIEJSCA_L[LOKAL] = MIEJSCA_L[LOKAL] || {}, USTAWIL = USTAWIL_L[LOKAL] = USTAWIL_L[LOKAL] || {};
@@ -454,6 +483,7 @@ function handle(raw){
   if(mode==="admin"){
     if(!adPass){ say("Najpierw wpisz hasło.", "err"); return; }
     if(code.startsWith("VM:")){ say("W panelu skanuj kod produktu.", "err"); return; }
+    if(adTab==="stan") return adStScan(code);
     if(adTab==="prod"){ const k=resolve(code).co||resolve(code).key; $("adCode").value=k; adShowProd(); $("adPName").focus(); feedback(true); return; }
     if(adTab!=="map") adShowTab("map");
     return adMapScan(code);
@@ -731,6 +761,7 @@ function adShowTab(t, quiet){
   if(quiet) return;
   if(t==="map") say(adMap ? "Zeskanuj naszą etykietę z wieczka albo wyszukaj produkt." : "Zeskanuj kod z opakowania producenta.");
   else if(t==="prod") say("Zeskanuj albo wpisz kod produktu, podaj nazwę i zapisz.");
+  else if(t==="stan"){ adStDraw(); say("Zeskanuj produkt i wpisz, ile go jest."); }
 }
 $("adTabs").addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) adShowTab(b.dataset.t); });
 // mapowanie kodów (tylko admin)
@@ -768,6 +799,93 @@ $("adMapRes").addEventListener("click",e=>{ const li=e.target.closest("li.pick")
 $("adMapCancel").onclick=()=>{ adMap=null; adMapDraw(); say("Anulowano."); };
 $("adMapNew").onclick=()=>{ if(!adMap) return; const k=adMap.key; adMap=null; adMapDraw(); adShowTab("prod"); $("adCode").value=k; adShowProd(); $("adPName").focus(); say("Wpisz nazwę nowego produktu i Zapisz.", "ok"); };
 $("adLoc").onclick=()=>setMode("miejsca");
+// ── Stany: liczenie (admin) ──
+let adSt = null;                                   // {kod, jedn, ile}
+let adStBatch = LS.get("vm_stBatch", []);          // [{kod, jedn, stan, lokal}]
+const plProd = n => n+" "+(n===1?"produkt":(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?"produkty":"produktów"));
+const jSkr = j => j==="opakowanie" ? "op." : (j==="sztuki" ? "szt." : "");
+function adStInfo(k){ return ((STANYL[LOKAL]||{})[k]) || {}; }
+function adStDraw(){
+  const c=$("adStCard");
+  if(adSt){
+    const i=adStInfo(adSt.kod), inB=adStBatch.find(b=>b.kod===adSt.kod && b.lokal===LOKAL);
+    $("adStNow").innerHTML = "<b>"+esc(NAMES[adSt.kod]||adSt.kod)+"</b><br><span class=\"hint\">"+esc(adSt.kod)+(MIEJSCA[adSt.kod]?" · 📍 "+esc(MIEJSCA[adSt.kod]):"")+(inB?" · w paczce: "+inB.stan+" "+jSkr(inB.jedn):"")+"</span>";
+    const ju=jSkr(i.jedn);
+    $("adStMin").innerHTML = "<b>"+(i.min==null?"—":i.min+" "+ju)+"</b><span>minimum</span>";
+    $("adStOld").innerHTML = "<b>"+(i.stan==null?"—":i.stan+" "+ju)+"</b><span>ostatni stan</span>";
+    $("adStOld").classList.toggle("low", i.stan!=null && i.min!=null && i.stan<i.min);
+    for(const b of $("adStJ").querySelectorAll("button")) b.classList.toggle("on", b.dataset.j===adSt.jedn);
+    $("adStIn").value = adSt.ile;
+  } else $("adStNow").textContent = "— zeskanuj produkt —";
+  c.hidden = !adSt;
+  const L=adStBatch.filter(b=>b.lokal===LOKAL);
+  $("adStHead").textContent = "Paczka: "+L.length+" "+(L.length===1?"pozycja":(L.length%10>=2&&L.length%10<=4&&(L.length%100<10||L.length%100>=20)?"pozycje":"pozycji"));
+  $("adStList").innerHTML = L.map((b,i)=>`<li><span class="grow"><b>${esc(NAMES[b.kod]||b.kod)}</b> · ${b.stan} ${jSkr(b.jedn)}</span><button class="del" data-d="${esc(b.kod)}">✕</button></li>`).join("") || '<li class="hint">Pusto – policzone produkty pojawią się tutaj.</li>';
+  $("adStSave").disabled = !L.length;
+  $("adStSave").textContent = "💾 Zapisz paczkę"+(L.length?" ("+L.length+")":"");
+}
+function adStCommit(quiet){        // policzony produkt → paczka
+  if(!adSt || adSt.ile==="" || adSt.ile==null) return false;
+  if(!adSt.jedn){ if(!quiet){ say("Wybierz: Opakowania albo Sztuki.", "err"); feedback(false); } return false; }
+  adStBatch = adStBatch.filter(b=>!(b.kod===adSt.kod && b.lokal===LOKAL));
+  adStBatch.push({kod:adSt.kod, jedn:adSt.jedn, stan:Number(adSt.ile), lokal:LOKAL}); LS.set("vm_stBatch", adStBatch);
+  return true;
+}
+function adStOpen(k){
+  if(adSt && adSt.kod!==k && adSt.ile!=="" && adSt.ile!=null){
+    if(!adStCommit(true)){ say("Najpierw wybierz Opakowania albo Sztuki dla: "+(NAMES[adSt.kod]||adSt.kod), "err"); feedback(false); return; }
+  }
+  const i=adStInfo(k), inB=adStBatch.find(b=>b.kod===k && b.lokal===LOKAL);
+  adSt={kod:k, jedn:(inB&&inB.jedn)||i.jedn||jednDom(k)||"", ile: inB ? String(inB.stan) : ""};
+  $("adStQ").value=""; $("adStRes").innerHTML="";
+  adStDraw(); feedback(true);
+  say("✓ "+(NAMES[k]||k)+" — "+(adSt.jedn ? "wpisz ile "+(adSt.jedn==="opakowanie"?"opakowań":"sztuk")+"." : "wybierz jednostkę i wpisz ile."), "ok");
+  setTimeout(()=>{ $("adStIn").focus(); }, 80);
+}
+function adStScan(code){
+  const p=resolve(code);
+  const k = NAMES[p.raw] ? p.raw : (NAMES[p.key] ? p.key : (p.co||""));
+  if(!k){ say("Nie znam tego kodu. Przypisz go w zakładce 🔗 Kody albo wyszukaj produkt poniżej.", "err"); feedback(false); return; }
+  adStOpen(k);
+}
+$("adStJ").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b||!adSt) return; adSt.jedn=b.dataset.j; adStDraw(); $("adStIn").focus(); });
+$("adStIn").addEventListener("input",()=>{ if(adSt) adSt.ile=$("adStIn").value.replace(/[^\d]/g,""); });
+$("adStIn").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("adStAdd").click(); } });
+$("adStMinus").onclick=()=>{ if(!adSt) return; adSt.ile=String(Math.max(0,(Number(adSt.ile)||0)-1)); adStDraw(); };
+$("adStPlus").onclick=()=>{ if(!adSt) return; adSt.ile=String((Number(adSt.ile)||0)+1); adStDraw(); };
+$("adStAdd").onclick=()=>{
+  if(!adSt) return;
+  if(adSt.ile===""){ say("Wpisz, ile jest (0 też można).", "err"); feedback(false); $("adStIn").focus(); return; }
+  if(!adStCommit(false)) return;
+  say("✓ Dodano do paczki: "+(NAMES[adSt.kod]||adSt.kod)+" – "+adSt.ile+" "+jSkr(adSt.jedn)+". Skanuj następny.", "ok"); feedback(true);
+  adSt=null; adStDraw();
+};
+$("adStQ").addEventListener("input",()=>{
+  const q=fold($("adStQ").value).trim(), box=$("adStRes");
+  if(q.length<2){ box.innerHTML=""; return; }
+  const words=q.split(/\s+/);
+  const list=Object.keys(NAMES).filter(k=>{ const t=fold(NAMES[k]+" "+k); return words.every(w=>t.includes(w) || (w.length>=5 && t.includes(w.slice(0,w.length-2)))); }).sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl"));
+  box.innerHTML = list.length ? list.slice(0,15).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">Licz ›</span><b>${esc(NAMES[k])}</b><span class="hint">${esc(k)}${MIEJSCA[k]?" · 📍 "+esc(MIEJSCA[k]):""}</span></li>`).join("") : "<li>Nic nie znaleziono.</li>";
+});
+$("adStRes").addEventListener("click",e=>{ const li=e.target.closest("li.pick"); if(li){ $("adStQ").blur(); adStOpen(li.dataset.k); } });
+$("adStList").addEventListener("click",e=>{ const b=e.target.closest("button[data-d]"); if(!b) return; adStBatch=adStBatch.filter(x=>!(x.kod===b.dataset.d && x.lokal===LOKAL)); LS.set("vm_stBatch", adStBatch); adStDraw(); });
+$("adStClear").onclick=()=>{ if(!adStBatch.some(b=>b.lokal===LOKAL)) return; if(!confirm("Wyczyścić paczkę bez zapisywania?")) return; adStBatch=adStBatch.filter(b=>b.lokal!==LOKAL); LS.set("vm_stBatch", adStBatch); adSt=null; adStDraw(); say("Paczka wyczyszczona."); };
+$("adStSave").onclick=async()=>{
+  if(adSt && adSt.ile!=="" && !adStCommit(false)) return;
+  const L=LOKAL, poz=adStBatch.filter(b=>b.lokal===L);
+  if(!poz.length) return;
+  const btn=$("adStSave"); btn.disabled=true; btn.textContent="Zapisuję…";
+  try{
+    const r=await adPost({typ:"stany_zapisz", lokal:L, kto:me()||"admin", pozycje:poz.map(b=>({kod:b.kod, stan:b.stan, jedn:b.jedn}))});
+    if(!r.ok){ say(r.err==="haslo"?"Złe hasło administratora.":"Nie zapisano: "+(r.err||"błąd serwera"), "err"); feedback(false); adStDraw(); return; }
+    STANYL[L]=STANYL[L]||{}; JEDNL[L]=JEDNL[L]||{};
+    for(const b of poz){ STANYL[L][b.kod]=Object.assign({}, STANYL[L][b.kod]||{}, {stan:b.stan, jedn:b.jedn}); JEDNL[L][b.kod]=b.jedn; }
+    LS.set("vm_stanyL", STANYL); LS.set("vm_jednL", JEDNL);
+    adStBatch=adStBatch.filter(b=>b.lokal!==L); LS.set("vm_stBatch", adStBatch); adSt=null; adStDraw();
+    say("💾 Zapisano stany: "+plProd(r.zapisano)+". Arkusz zaktualizowany.", "ok"); feedback(true);
+  }catch(e){ say("Brak połączenia – paczka czeka na telefonie, spróbuj Zapisz za chwilę.", "err"); feedback(false); adStDraw(); }
+};
+adStDraw();
 function adVis(){ $("m-miejsca").hidden = !adPass; if(!adPass) $("rename").hidden = true; }
 
 function adRender(){
@@ -1170,6 +1288,7 @@ async function pull(){
     if(Array.isArray(j.osoby)){ const same=JSON.stringify(j.osoby)===JSON.stringify(OSOBY); OSOBY=j.osoby; LS.set("vm_osoby", OSOBY); if(!same){ drawPeople(); render(); } }
     if(Array.isArray(j.lekarze)){ LEKARZE=j.lekarze; LS.set("vm_lekarze", LEKARZE); if(mode==="zamow") zamDraw(); if(mode==="admin" && adPass) adDrawLek(); }
     if(j.jednL){ JEDNL = j.jednL; LS.set("vm_jednL", JEDNL); }
+    if(j.stanyL){ STANYL = j.stanyL; LS.set("vm_stanyL", STANYL); if(mode==="admin" && adTab==="stan") adStDraw(); }
     if(j.lokale){ LOKALE = j.lokale; LS.set("vm_lokale", LOKALE); drawLokal(); }
     const mL = j.miejscaL || (j.miejsca ? {"001": j.miejsca} : null), uL = j.ustawilL || (j.ustawil ? {"001": j.ustawil} : null);
     if(mL){
@@ -1286,7 +1405,7 @@ async function stopCam(){
 $("camBtn").onclick = ()=>{ if(camOn){ LS.set("vm_cam", false); stopCam(); } else startCam(); };
 // aparat włącza się sam, jeśli ostatnio był włączony (i przeglądarka ma już zgodę)
 // aparat tylko tam, gdzie się skanuje: Wydaj, Miejsca, Admin → Kody / Produkty
-function noCam(){ return mode==="zamow" || (mode==="admin" && (!isAdmin() || !["map","prod"].includes(adTab))); }
+function noCam(){ return mode==="zamow" || (mode==="admin" && (!isAdmin() || !["map","prod","stan"].includes(adTab))); }
 function camVis(){
   // w Szukaj aparat jest pod wyszukiwarką, w pozostałych zakładkach na górze
   // w panelu admina: zakładki na górze, aparat pod nimi
