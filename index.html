@@ -269,6 +269,7 @@
         <div class="locnow"><div class="v" id="adStNow" style="font-size:17px">— zeskanuj produkt —</div></div>
         <div id="adStCard" hidden>
           <div class="stinfo"><div id="adStMin"><b>—</b><span>minimum</span></div><div id="adStOld"><b>—</b><span>ostatni stan</span></div></div>
+          <div class="hint" id="adStWho" style="text-align:center;margin:-2px 0 4px"></div>
           <div class="seg2" id="adStJ"><button data-j="opakowanie">📦 Opakowania</button><button data-j="sztuki">🔹 Sztuki</button></div>
           <div class="cnt" id="adStCnt"><button id="adStMinus">−</button><input id="adStIn" type="number" inputmode="numeric" min="0" max="99999" placeholder="ile?"><button id="adStPlus">+</button></div>
           <div class="row"><button class="big ok" id="adStAdd">＋ Dodaj do paczki</button></div>
@@ -373,7 +374,7 @@
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="config.js?v=8"></script>
 <script>
-const APP_VERSION = "1796202209";
+const APP_VERSION = "1796202508";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 async function checkUpdate(){ try{ const v=(await fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.text())).trim(); if(v && v!==APP_VERSION && !st.co && !batch.length) location.reload(); }catch(e){} }
 setInterval(checkUpdate, 120000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpdate(); });
@@ -819,6 +820,7 @@ function adStDraw(){
     $("adStMin").innerHTML = "<b>"+(i.min==null?"—":i.min+" "+ju)+"</b><span>minimum</span>";
     $("adStOld").innerHTML = "<b>"+(i.stan==null?"—":i.stan+" "+ju)+"</b><span>ostatni stan</span>";
     $("adStOld").classList.toggle("low", i.stan!=null && i.min!=null && i.stan<i.min);
+    $("adStWho").textContent = i.kiedy ? "Ostatnia aktualizacja: "+i.kiedy+(i.kto?" · "+i.kto:"") : "Jeszcze nie liczony";
     for(const b of $("adStJ").querySelectorAll("button")) b.classList.toggle("on", b.dataset.j===adSt.jedn);
     $("adStIn").value = adSt.ile;
   } else $("adStNow").textContent = "— zeskanuj produkt —";
@@ -884,7 +886,7 @@ $("adStSave").onclick=async()=>{
     const r=await adPost({typ:"stany_zapisz", lokal:L, kto:me()||"admin", pozycje:poz.map(b=>({kod:b.kod, stan:b.stan, jedn:b.jedn}))});
     if(!r.ok){ say(r.err==="haslo"?"Złe hasło administratora.":"Nie zapisano: "+(r.err||"błąd serwera"), "err"); feedback(false); adStDraw(); return; }
     STANYL[L]=STANYL[L]||{}; JEDNL[L]=JEDNL[L]||{};
-    for(const b of poz){ STANYL[L][b.kod]=Object.assign({}, STANYL[L][b.kod]||{}, {stan:b.stan, jedn:b.jedn}); JEDNL[L][b.kod]=b.jedn; }
+    for(const b of poz){ STANYL[L][b.kod]=Object.assign({}, STANYL[L][b.kod]||{}, {stan:b.stan, jedn:b.jedn, kiedy:new Date().toLocaleString("pl-PL",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}), kto:me()||"admin"}); JEDNL[L][b.kod]=b.jedn; }
     LS.set("vm_stanyL", STANYL); LS.set("vm_jednL", JEDNL);
     adStBatch=adStBatch.filter(b=>b.lokal!==L); LS.set("vm_stBatch", adStBatch); adSt=null; adStDraw();
     say("💾 Zapisano stany: "+plProd(r.zapisano)+". Arkusz zaktualizowany.", "ok"); feedback(true);
