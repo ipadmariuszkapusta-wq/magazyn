@@ -373,7 +373,7 @@
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="config.js?v=8"></script>
 <script>
-const APP_VERSION = "1796201847";
+const APP_VERSION = "1796202209";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 async function checkUpdate(){ try{ const v=(await fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.text())).trim(); if(v && v!==APP_VERSION && !st.co && !batch.length) location.reload(); }catch(e){} }
 setInterval(checkUpdate, 120000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpdate(); });
@@ -418,6 +418,8 @@ const nm = c => NAMES[c] || c;
 function say(t, kind){ const m=$("msg"); m.textContent=t; m.className="msg"+(kind?" "+kind:""); }
 function buzz(ok){ try{ navigator.vibrate && navigator.vibrate(ok?60:[90,60,90]); }catch(e){} }
 let actx;
+// iPhone: przełącznik „wycisz” blokuje dźwięki stron – tryb „playback” pozwala pikać mimo to (iOS 17+)
+try{ if(navigator.audioSession) navigator.audioSession.type="playback"; }catch(e){}
 function audio(){ actx = actx || new (window.AudioContext||window.webkitAudioContext)(); if(actx.state!=="running") actx.resume(); return actx; }
 function tone(freq, start, dur, vol){
   const a=audio(), o=a.createOscillator(), g=a.createGain(), t=a.currentTime+start;
@@ -426,8 +428,11 @@ function tone(freq, start, dur, vol){
   o.start(t); o.stop(t+dur+0.02);
 }
 // piknięcie jak w skanerze: krótkie wysokie = OK, dwa niskie = błąd
+let lastBeep = 0;
 function beep(ok){
-  try{ if(ok) tone(1800, 0, 0.11, 0.22); else { tone(420, 0, 0.16, 0.25); tone(300, 0.2, 0.22, 0.25); } }catch(e){}
+  if(ok && Date.now()-lastBeep<700) return;   // już piknęło przy odczycie kodu
+  if(ok) lastBeep = Date.now();
+  try{ if(ok) tone(1800, 0, 0.11, 0.3); else { tone(420, 0, 0.16, 0.25); tone(300, 0.2, 0.22, 0.25); } }catch(e){}
 }
 // błysk na podglądzie aparatu – widać nawet przy wyciszonym telefonie
 function flash(ok){
@@ -1373,7 +1378,7 @@ async function startCam_(silent){
         const now=Date.now();
         if(text===lastCode && now-lastTime<1800) return;   // ten sam kod – odczekaj
         if(now-lastTime<600) return;                        // inny kod tuż po poprzednim – jeden skan = jedno piknięcie
-        lastCode=text; lastTime=now; handle(text);
+        lastCode=text; lastTime=now; beep(true); buzz(true); flash(true); handle(text);   // piknięcie od razu po odczycie
       }, ()=>{});
     camOn = true; LS.set("vm_cam", true); $("camBtn").textContent="⏹ Wyłącz aparat"; $("camBtn").classList.add("stop");
     setupZoom();
