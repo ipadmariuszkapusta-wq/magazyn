@@ -178,7 +178,7 @@
 <body>
 <div class="wrap">
   <h1>Magazyn – wydawanie <span class="dot" id="net">…</span></h1>
-  <div class="modes"><button id="m-ekran">📦 Wydaj</button><button id="m-miejsca" hidden>📍 Miejsca</button><button id="m-szukaj">🔍 Szukaj</button><button id="m-zamow">🛒 Zamów</button><button id="m-admin">🎛️ Admin</button></div>
+  <div class="modes"><button id="m-ekran">📦 Wydaj</button><button id="m-miejsca" hidden>📍 Miejsca</button><button id="m-szukaj">🔍 Szukaj</button><button id="m-zamow">🛒 Zamów</button><button id="m-zglos">🛠️ Zgłoś</button><button id="m-admin">🎛️ Admin</button></div>
   <div class="mebar" id="meBar" hidden>👤 <b id="meName"></b><select id="lokSel" title="Lokal"></select><a href="#" id="meChange">zmień osobę</a></div>
   <div id="whoBox" hidden>
     <h2>Kto korzysta z tego telefonu?</h2>
@@ -324,6 +324,26 @@
       <button class="big" id="zamWa" style="background:#25d366;color:#fff;border:0;margin-top:16px">Wyślij też na WhatsApp</button>
       <button class="sm" id="zamDoneOk" style="margin-top:10px">OK</button>
     </div>
+  </div>
+
+  <div id="zglPanel" hidden>
+    <div class="tl">1. Kto zgłasza</div>
+    <div class="chips" id="zglKto"></div>
+    <div class="tl">2. Gdzie – wybierz albo zeskanuj kod QR pomieszczenia / urządzenia</div>
+    <div class="chips" id="zglPom"></div>
+    <div id="zglCamSlot"></div>
+    <div class="tl">3. Które urządzenie (jeśli dotyczy)</div>
+    <div class="srow"><input id="zglSpQ" placeholder="Szukaj: nazwa albo ostatnie cyfry nr seryjnego" autocomplete="off"></div>
+    <ul class="res" id="zglSpRes"></ul>
+    <div id="zglSpNow" class="hint"></div>
+    <div class="tl">4. Czego dotyczy</div>
+    <div class="chips" id="zglRodz"><button data-r="sprzęt">🔧 Sprzęt</button><button data-r="obiekt">🏠 Obiekt / pomieszczenie</button><button data-r="organizacja">🗂️ Organizacja</button></div>
+    <div class="chips" id="zglPil"><button data-p="normalne">Może poczekać</button><button data-p="pilne – nie działa">⚠️ Pilne – nie działa</button></div>
+    <div class="tl">5. Co jest nie tak</div>
+    <textarea id="zglOpis" rows="3" placeholder="Np. unit w G2 – nie działa ssak, turbina piszczy, cieknie kran"></textarea>
+    <label class="sm filebtn" style="display:block;text-align:center;margin-top:8px">📷 Dodaj zdjęcie (max 3)<input type="file" id="zglFile" accept="image/*" capture="environment" hidden></label>
+    <div id="zglFotki" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
+    <button class="big ok" id="zglSend" style="margin-top:10px">📨 Wyślij zgłoszenie</button>
   </div>
 
   <div id="searchPanel" hidden>
@@ -485,6 +505,7 @@ function handle(raw){
     if(rp.co){ doLink(rp.co); return; }
     say("Ten kod też jest nieznany. Zeskanuj naszą etykietę z wieczka (PRD/VM) albo wyszukaj produkt.", "err"); feedback(false); return;
   }
+  if(mode==="zglos") return zglScan(code);
   if(mode==="miejsca") return handleLoc(code);
   if(mode==="admin"){
     if(!adPass){ say("Najpierw wpisz hasło.", "err"); return; }
@@ -650,7 +671,7 @@ function renderTouch(){
   for(const b of document.querySelectorAll(".modes button")) b.classList.toggle("on", b.id==="m-"+mode);
   const issue = mode==="ekran";
   $("steps").hidden = !issue; $("hist").hidden = !issue;
-  $("locPanel").hidden = mode!=="miejsca"; $("searchPanel").hidden = mode!=="szukaj"; $("zamPanel").hidden = mode!=="zamow"; $("adminPanel").hidden = mode!=="admin";
+  $("locPanel").hidden = mode!=="miejsca"; $("searchPanel").hidden = mode!=="szukaj"; $("zamPanel").hidden = mode!=="zamow"; $("zglPanel").hidden = mode!=="zglos"; $("adminPanel").hidden = mode!=="admin";
   if(!issue && !renaming && !pendingAssign) $("namebox").hidden = true;
   if(mode!=="ekran" && mode!=="miejsca" && !$("linkbox").hidden) closeLink();
   const isShow = mode==="ekran" && !st.co && $("linkbox").hidden;
@@ -671,13 +692,78 @@ function setMode(m){
   if(m==="miejsca"){ drawLoc(); say(locPrompt()); }
   else if(m==="szukaj"){ say("Wpisz nazwę, powiedz 🎤 albo zeskanuj kod z opakowania – pokażę, gdzie leży."); doSearch(); }
   else if(m==="zamow"){ zamDraw(); say("Wybierz lekarza, dodaj produkty (wpisz albo powiedz 🎤) i wyślij zamówienie."); }
+  else if(m==="zglos"){ zglDraw(); say("Zgłoś usterkę: kto, gdzie (albo zeskanuj kod QR), co jest nie tak, zdjęcie."); }
   else say(st.co ? P(nextStep()) : "Zeskanuj kod kreskowy towaru, resztę wybierz na ekranie.");
 }
 $("m-ekran").onclick=()=>setMode("ekran");
 $("m-miejsca").onclick=()=>setMode("miejsca");
 $("m-szukaj").onclick=()=>setMode("szukaj");
 $("m-zamow").onclick=()=>setMode("zamow");
+$("m-zglos").onclick=()=>setMode("zglos");
 $("m-admin").onclick=()=>{ setMode("admin"); adRender(); say(adPass ? "Panel administratora." : "Wpisz hasło administratora."); };
+
+// ---------- zgłoszenia usterek (sprzęt i obiekt) ----------
+let SPRZ = LS.get("vm_sprzet", {pom:{}, sp:{}});
+let ZGL = {kto: LS.get("vm_me",""), pom:"", sp:"", rodzaj:"sprzęt", pil:"normalne", foto:[]};
+const zglPomL = () => (SPRZ.pom && SPRZ.pom[LOKAL]) || [];
+const zglSpL = () => (SPRZ.sp && SPRZ.sp[LOKAL]) || [];
+function zglDraw(){
+  $("zglKto").innerHTML = OSOBY.map(o=>`<button data-k="${esc(o.imie)}" class="${o.imie===ZGL.kto?'on':''}">${esc(o.imie)}</button>`).join("") || '<span class="hint">Brak osób</span>';
+  $("zglPom").innerHTML = zglPomL().map(p=>`<button data-p="${esc(p.k)}" class="${p.k===ZGL.pom?'on':''}">${esc(p.n)}</button>`).join("") || '<span class="hint">Lista pomieszczeń wczyta się po połączeniu z internetem.</span>';
+  for(const b of document.querySelectorAll("#zglRodz button")) b.classList.toggle("on", b.dataset.r===ZGL.rodzaj);
+  for(const b of document.querySelectorAll("#zglPil button")) b.classList.toggle("on", b.dataset.p===ZGL.pil);
+  const sp = zglSpL().find(x=>x.id===ZGL.sp);
+  $("zglSpNow").innerHTML = sp ? `Wybrane: <b>${esc(sp.n)}</b>${sp.sn?" · SN "+esc(sp.sn):""} · <a href="#" id="zglSpX">usuń</a>` : "Nie wybrano urządzenia (zgłoszenie dotyczy całego pomieszczenia).";
+  const x=$("zglSpX"); if(x) x.onclick=e=>{ e.preventDefault(); ZGL.sp=""; zglDraw(); };
+  zglSpSearch();
+  $("zglFotki").innerHTML = ZGL.foto.map((f,i)=>`<span style="position:relative"><img src="${f}" style="height:70px;border-radius:6px"><button data-fd="${i}" style="position:absolute;top:-6px;right:-6px;border-radius:50%;border:0;background:#dc2626;color:#fff;width:22px;height:22px">×</button></span>`).join("");
+}
+function zglSpSearch(){
+  const q=$("zglSpQ").value.trim().toLowerCase();
+  let L=zglSpL();
+  if(q) L=L.filter(x=>(x.n+" "+x.sn+" "+x.id).toLowerCase().includes(q));
+  else if(ZGL.pom) L=L.filter(x=>x.p===ZGL.pom); else L=[];
+  $("zglSpRes").innerHTML = L.slice(0,12).map(x=>`<li class="pick" data-sp="${esc(x.id)}"><b>${esc(x.n)}</b><span class="hint">${x.sn?"SN "+esc(x.sn)+" · ":""}${esc(x.id)}</span></li>`).join("") || (q?'<li class="hint">Nic nie znaleziono – opisz urządzenie w treści zgłoszenia.</li>':'');
+}
+function zglScan(code){
+  let m=code.match(/^VM:POM:(\d{3}):(.+)$/i);
+  if(m){ switchLokal(m[1]); ZGL.pom=m[2].toUpperCase(); zglDraw(); const p=zglPomL().find(x=>x.k===ZGL.pom); say("📍 "+(p?p.n:ZGL.pom)+" – teraz opisz problem.", "ok"); feedback(true); return; }
+  m=code.match(/^VM:SPR:(.+)$/i);
+  if(m){ const sp=zglSpL().find(x=>x.id.toUpperCase()===m[1].toUpperCase()); if(sp){ ZGL.sp=sp.id; if(sp.p) ZGL.pom=sp.p; ZGL.rodzaj="sprzęt"; zglDraw(); say("🔧 "+sp.n+" – teraz opisz problem.", "ok"); feedback(true); return; } }
+  say("To nie jest kod pomieszczenia ani urządzenia. Wybierz z listy powyżej.", "err"); feedback(false);
+}
+$("zglKto").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; ZGL.kto=b.dataset.k; zglDraw(); };
+$("zglPom").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; ZGL.pom = ZGL.pom===b.dataset.p ? "" : b.dataset.p; zglDraw(); };
+$("zglRodz").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; ZGL.rodzaj=b.dataset.r; zglDraw(); };
+$("zglPil").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; ZGL.pil=b.dataset.p; zglDraw(); };
+$("zglSpQ").addEventListener("input", zglSpSearch);
+$("zglSpRes").onclick=e=>{ const li=e.target.closest("[data-sp]"); if(!li) return; const sp=zglSpL().find(x=>x.id===li.dataset.sp); ZGL.sp=sp.id; if(sp.p && !ZGL.pom) ZGL.pom=sp.p; ZGL.rodzaj="sprzęt"; $("zglSpQ").value=""; zglDraw(); };
+$("zglFotki").onclick=e=>{ const b=e.target.closest("[data-fd]"); if(!b) return; ZGL.foto.splice(+b.dataset.fd,1); zglDraw(); };
+$("zglFile").addEventListener("change", async e=>{
+  const f=e.target.files[0]; e.target.value=""; if(!f) return;
+  if(ZGL.foto.length>=3){ say("Maksymalnie 3 zdjęcia.", "err"); return; }
+  try{
+    const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=URL.createObjectURL(f); });
+    const k=Math.min(1, 1280/Math.max(img.width,img.height)), c=document.createElement("canvas");
+    c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    let q=0.7, d=c.toDataURL("image/jpeg",q); while(d.length>450000 && q>0.3){ q-=0.1; d=c.toDataURL("image/jpeg",q); }
+    ZGL.foto.push(d); zglDraw(); buzz(true);
+  }catch(err){ say("Nie udało się wczytać zdjęcia.", "err"); }
+});
+$("zglSend").onclick=async ()=>{
+  if(!ZGL.kto){ say("Wybierz, kto zgłasza.", "err"); return; }
+  if(!ZGL.pom && !ZGL.sp){ say("Wybierz pomieszczenie albo urządzenie.", "err"); return; }
+  const opis=$("zglOpis").value.trim(); if(!opis && !ZGL.foto.length){ say("Opisz problem albo dodaj zdjęcie.", "err"); return; }
+  const body={typ:"zgloszenie", id:"ZG-"+Date.now().toString(36).toUpperCase(), t:new Date().toISOString(), lokal:LOKAL, kto:ZGL.kto, pom:ZGL.pom, sprzet:ZGL.sp, rodzaj:ZGL.rodzaj, pilnosc:ZGL.pil, opis, zdjecia:ZGL.foto};
+  $("zglSend").disabled=true; say("Wysyłam zgłoszenie…");
+  try{
+    const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)}).then(r=>r.json());
+    if(!r.ok) throw new Error("serwer");
+    ZGL.pom=""; ZGL.sp=""; ZGL.foto=[]; ZGL.pil="normalne"; ZGL.rodzaj="sprzęt"; $("zglOpis").value=""; zglDraw();
+    say("✅ Zgłoszenie wysłane. Dziękujemy!", "ok"); feedback(true);
+  }catch(err){ say("Nie udało się wysłać – sprawdź internet i spróbuj jeszcze raz (treść została).", "err"); feedback(false); }
+  $("zglSend").disabled=false;
+};
 
 // ---------- miejsca (szafa / półka) ----------
 let curLoc = "", locKto = LS.get("vm_lockto", ""), pendingAssign = "", batch = [], locNew = false;
@@ -1295,6 +1381,7 @@ async function pull(){
     if(Array.isArray(j.osoby)){ const same=JSON.stringify(j.osoby)===JSON.stringify(OSOBY); OSOBY=j.osoby; LS.set("vm_osoby", OSOBY); if(!same){ drawPeople(); render(); } }
     if(Array.isArray(j.lekarze)){ LEKARZE=j.lekarze; LS.set("vm_lekarze", LEKARZE); if(mode==="zamow") zamDraw(); if(mode==="admin" && adPass) adDrawLek(); }
     if(j.jednL){ JEDNL = j.jednL; LS.set("vm_jednL", JEDNL); }
+    if(j.sprzetApp && j.sprzetApp.pom){ SPRZ = j.sprzetApp; LS.set("vm_sprzet", SPRZ); if(mode==="zglos") zglDraw(); }
     if(j.stanyL){ STANYL = j.stanyL; LS.set("vm_stanyL", STANYL); if(mode==="admin" && adTab==="stan") adStDraw(); }
     if(j.lokale){ LOKALE = j.lokale; LS.set("vm_lokale", LOKALE); drawLokal(); }
     const mL = j.miejscaL || (j.miejsca ? {"001": j.miejsca} : null), uL = j.ustawilL || (j.ustawil ? {"001": j.ustawil} : null);
@@ -1416,13 +1503,14 @@ function noCam(){ return mode==="zamow" || (mode==="admin" && (!isAdmin() || !["
 function camVis(){
   // w Szukaj aparat jest pod wyszukiwarką, w pozostałych zakładkach na górze
   // w panelu admina: zakładki na górze, aparat pod nimi
-  const slot = mode==="szukaj" ? $("searchCamSlot") : (mode==="admin" ? $("adCamSlot") : (mode==="miejsca" ? $("locCamSlot") : null));
+  const slot = mode==="zglos" ? $("zglCamSlot") : mode==="szukaj" ? $("searchCamSlot") : (mode==="admin" ? $("adCamSlot") : (mode==="miejsca" ? $("locCamSlot") : null));
   if(slot){ if($("camArea").parentNode!==slot) slot.appendChild($("camArea")); }
   else if($("camArea").previousSibling!==$("camHome")) $("camHome").after($("camArea"));
   if(mode==="admin"){ if($("kbRow").parentNode!==$("adCamSlot")) $("adCamSlot").appendChild($("kbRow")); }
   else if(mode==="miejsca"){ if($("kbRow").parentNode!==$("locCamSlot")) $("locCamSlot").appendChild($("kbRow")); }
+  else if(mode==="zglos"){ if($("kbRow").parentNode!==$("zglCamSlot")) $("zglCamSlot").appendChild($("kbRow")); }
   else if($("kbRow").previousSibling!==$("kbHome")) $("kbHome").after($("kbRow"));
-  const n=noCam(); $("camArea").hidden = n; $("kbRow").hidden = n || mode==="szukaj" || mode==="miejsca";
+  const n=noCam(); $("camArea").hidden = n; $("kbRow").hidden = n || mode==="szukaj" || mode==="miejsca" || mode==="zglos";
   if(n){ if(camOn) stopCam(); } else setTimeout(autoCam, 100);
 }
 function autoCam(){
