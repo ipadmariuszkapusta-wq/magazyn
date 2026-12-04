@@ -180,7 +180,7 @@
 <body>
 <div class="wrap">
   <h1>Magazyn – wydawanie <span class="dot" id="net">…</span></h1>
-  <div class="modes"><button id="m-ekran">📦 Wydaj</button><button id="m-miejsca" hidden>📍 Miejsca</button><button id="m-szukaj">🔍 Szukaj</button><button id="m-zamow">🛒 Zamów</button><button id="m-przyj" hidden>📥 Przyjmij</button><button id="m-zglos">🛠️ Zgłoś</button><button id="m-admin">🎛️ Admin</button></div>
+  <div class="modes"><button id="m-ekran">📦 Wydaj</button><button id="m-miejsca" hidden>📍 Miejsca</button><button id="m-szukaj">🔍 Szukaj</button><button id="m-zamow">🛒 Zamów</button><button id="m-przyj">📥 Przyjmij</button><button id="m-zglos">🛠️ Zgłoś</button><button id="m-admin">🎛️ Admin</button></div>
   <div class="mebar" id="meBar" hidden>👤 <b id="meName"></b><select id="lokSel" title="Lokal"></select><a href="#" id="meChange">zmień osobę</a></div>
   <div id="whoBox" hidden>
     <h2>Kto korzysta z tego telefonu?</h2>
@@ -408,7 +408,7 @@
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="config.js?v=8"></script>
 <script>
-const APP_VERSION = "1796403740";
+const APP_VERSION = "1796406935";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 async function checkUpdate(){ try{ const v=(await fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.text())).trim(); if(v && v!==APP_VERSION && !st.co && !batch.length) location.reload(); }catch(e){} }
 setInterval(checkUpdate, 120000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpdate(); });
