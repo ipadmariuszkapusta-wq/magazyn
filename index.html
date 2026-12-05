@@ -64,8 +64,14 @@
   .seg{display:flex;gap:8px}
   .seg button{flex:1;padding:16px 8px;font-size:17px;font-weight:700;border:2px solid var(--line);background:#fff;border-radius:12px;cursor:pointer}
   .seg button.on{border-color:var(--acc);background:#eff6ff;color:var(--acc)}
-  #camArea.pauza #reader{opacity:.25;filter:grayscale(1)}
-  #camArea.pauza::after{content:"⏸ Aparat czeka – zatwierdź albo anuluj towar";display:block;text-align:center;font-weight:700;color:var(--mut);margin-top:-40px;position:relative}
+  #readerWrap{position:relative}
+  #camArea.pauza #reader{opacity:.3;filter:grayscale(1)}
+  #camArea.pauza #readerWrap{min-height:160px}
+  #camLock{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;z-index:5;padding:10px;text-align:center}
+  #camLock .t{font-weight:800;color:#111;background:#fffd;border-radius:10px;padding:6px 10px;font-size:15px}
+  #camLock button{width:auto;padding:14px 20px;font-size:17px;font-weight:800;border:0;border-radius:14px;background:var(--acc);color:#fff;box-shadow:0 4px 14px #0004}
+  #brakBox{margin-top:10px;padding:12px;border:2px solid #f59e0b;background:#fffbeb;border-radius:12px}
+  .brakBtn{display:block;width:100%;margin-top:10px;padding:12px;border:2px dashed #f59e0b;background:#fffbeb;color:#b45309;border-radius:12px;font-size:15px;font-weight:700}
   .seg2{display:flex;gap:8px;margin:8px 0}
   .seg2 button{flex:1;padding:14px 8px;font-size:16px;font-weight:700;border:2px solid var(--line);background:#fff;border-radius:12px;cursor:pointer}
   .seg2 button.on{border-color:var(--acc);background:#eff6ff;color:var(--acc)}
@@ -196,7 +202,7 @@
     <button class="sm cancel" id="permSkip" style="margin-top:12px">Pomiń</button>
   </div>
 
-  <span id="camHome"></span><div id="camArea"><div id="readerWrap"><div id="reader"></div><div id="scanFlash"></div></div>
+  <span id="camHome"></span><div id="camArea"><div id="readerWrap"><div id="reader"></div><div id="scanFlash"></div><div id="camLock" hidden><div class="t" id="camLockT">⏸ Aparat zatrzymany</div><button id="camLockBtn">📷 Skanuj kolejny kod</button></div></div>
   <div class="row"><button class="big" id="camBtn" style="margin-top:0">📷 Włącz aparat</button><button class="sm" id="zoomBtn" hidden style="min-width:84px;font-weight:700">🔍 2x</button></div></div>
 
   <div class="msg" id="msg">Włącz aparat i zeskanuj kod kreskowy towaru.</div>
@@ -205,6 +211,23 @@
     <div class="tl">Nie skanuje? Wyszukaj towar</div>
     <div class="srow"><input id="isQ" placeholder="Wpisz nazwę, np. rękawiczki" autocomplete="off"><button id="isMic" title="Powiedz">🎤</button></div>
     <ul class="res" id="isRes"></ul>
+    <button class="brakBtn" id="brakOpen1">❓ Nie ma w bazie? Wydaj na zdjęcie</button>
+  </div>
+  <div id="brakBox" hidden>
+    <div class="nb-t"><b>Produktu nie ma w bazie.</b> Zrób mu zdjęcie (najlepiej z nazwą/etykietą widoczną) i wyślij – zapisze się wydanie, a produkt dodamy do bazy.</div>
+    <label class="big ok filebtn" style="display:block;text-align:center;margin-top:8px">📷 Zrób zdjęcie produktu<input type="file" id="brakFile" accept="image/*" capture="environment" hidden></label>
+    <div id="brakFotki" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
+    <div class="hint" id="brakKod"></div>
+    <div class="tl">Ile</div>
+    <div class="seg" id="brakJ"><button data-j="opakowanie">📦 Opakowanie</button><button data-j="sztuki">🔹 Sztuki</button></div>
+    <div class="cnt"><button id="brakMinus">−</button><input id="brakIle" type="number" inputmode="numeric" min="1" max="99999" value="1"><button id="brakPlus">+</button></div>
+    <div class="tl">Kto bierze</div>
+    <div class="chips" id="brakKto"></div>
+    <div class="tl">Co to jest? (jeśli wiesz)</div>
+    <input id="brakUwagi" placeholder="np. wiertło Komet, nici 4-0" autocomplete="off" style="width:100%;font-size:16px;padding:10px;border:2px solid var(--line);border-radius:12px">
+    <button class="big ok" id="brakSend" style="margin-top:10px">✔ Wyślij wydanie ze zdjęciem</button>
+    <button class="sm cancel" id="brakCancel" style="margin-top:6px">Anuluj</button>
+    <div class="hint" id="brakQ" style="margin-top:6px"></div>
   </div>
   <span id="kbHome"></span><div class="row" id="kbRow">
     <input id="kb" placeholder="…albo wpisz kod kreskowy i Enter" autocomplete="off" enterkeyhint="send">
@@ -383,6 +406,7 @@
     <div class="row"><input id="linkQ" placeholder="Wpisz nazwę, np. scotchbond" autocomplete="off"></div>
     <ul class="res" id="linkRes"></ul>
     <div class="row"><button id="linkNew" style="background:#fff;color:#b45309;border:2px solid #f59e0b">To całkiem nowy produkt – wpiszę nazwę</button> <button id="linkCancel" style="background:#fff;color:#555;border:2px solid #ddd">Anuluj</button></div>
+    <button class="brakBtn" id="brakOpen2">📷 Nie ma go w bazie – wydaj na zdjęcie</button>
   </div>
 
 
@@ -408,7 +432,8 @@
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="config.js?v=8"></script>
 <script>
-const APP_VERSION = "1796406935";
+let camLock = false;   // aparat zatrzymany po odczycie
+const APP_VERSION = "1796462990";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 async function checkUpdate(){ try{ const v=(await fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.text())).trim(); if(v && v!==APP_VERSION && !st.co && !batch.length) location.reload(); }catch(e){} }
 setInterval(checkUpdate, 120000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpdate(); });
@@ -487,7 +512,7 @@ const PROMPT_EK = {jedn:"Wybierz: Opakowanie albo Sztuki.", ile:"Ustaw ilość p
 const PROMPT = {co:"Zeskanuj kod kreskowy towaru.", nazwa:"Nowy towar – wpisz jego nazwę i kliknij Zapisz.", jedn:"Zeskanuj OPAKOWANIE albo SZTUKI.", ile:"Zeskanuj ilość (cyfry po kolei).", kto:"Zeskanuj swój kod (kto bierze).", ok:"Sprawdź i zeskanuj POTWIERDŹ."};
 
 function render(changed){
-  try{ skanPauzaPokaz(); }catch(e){}
+  try{ if(mode==="ekran" && st.co && !camLock && !(linkCb && !$("linkbox").hidden)) camLockSet(true, "⏸ Towar wybrany – aparat zatrzymany"); else skanPauzaPokaz(); }catch(e){}
   const known = st.co && NAMES[st.co];
   $("v-co").textContent = !st.co ? "—" : (known ? NAMES[st.co] : "❓ nieznany towar");
   $("c-co").innerHTML = st.co ? "kod: " + esc(st.co) + (MIEJSCA[st.co] ? '<div class="cloc">📍 ' + esc(MIEJSCA[st.co]) + '</div>' : "") + (st.waznosc ? '<div class="cexp">⏳ ważne do ' + esc(st.waznosc) + (st.partia ? ' · partia ' + esc(st.partia) : '') + '</div>' : "") : "";
@@ -571,8 +596,8 @@ function handle(raw){
     };
     if(p.co){ take(p.co, p.j); return; }
     if(mode==="ekran"){
-      say("Nie znam tego kodu. Zeskanuj naszą etykietę z wieczka albo wyszukaj towar poniżej. (Nowe kody przypisuje administrator.)", "err"); feedback(false);
-      if($("isBox").hidden===false) $("isQ").focus();
+      say("Nie znam tego kodu. Zeskanuj naszą etykietę z wieczka, wyszukaj towar poniżej albo – jeśli go nie ma – „❓ Wydaj na zdjęcie”.", "err"); feedback(false);
+      ostatniNieznany = p.key; camUnlock();   // aparat dalej czyta – można zeskanować etykietę z wieczka
       return;
     }
     take(null, "", p.key); return;
@@ -689,7 +714,8 @@ function renderTouch(){
   $("locPanel").hidden = mode!=="miejsca"; $("searchPanel").hidden = mode!=="szukaj"; $("zamPanel").hidden = mode!=="zamow"; $("przPanel").hidden = mode!=="przyj"; $("zglPanel").hidden = mode!=="zglos"; $("adminPanel").hidden = mode!=="admin";
   if(!issue && !renaming && !pendingAssign) $("namebox").hidden = true;
   if(mode!=="ekran" && mode!=="miejsca" && !$("linkbox").hidden) closeLink();
-  const isShow = mode==="ekran" && !st.co && $("linkbox").hidden;
+  const isShow = mode==="ekran" && !st.co && $("linkbox").hidden && $("brakBox").hidden;
+  if(mode!=="ekran" && !$("brakBox").hidden) brakClose();
   if($("isBox").hidden===isShow){ $("isBox").hidden=!isShow; if(!isShow){ $("isQ").value=""; $("isRes").innerHTML=""; } }
   const show = mode==="ekran" && !!st.co && !!NAMES[st.co];
   $("touch").hidden = !show;
@@ -701,8 +727,8 @@ function renderTouch(){
 }
 function setMode(m){
   mode=m; LS.set("vm_mode", m); document.body.dataset.mode=m;
+  camUnlock();
   camVis();
-  skanPauzaPokaz();
   if(m==="ekran" && st.co && !st.ile) st.ile="1";
   render();
   if(m==="miejsca"){ drawLoc(); say(locPrompt()); }
@@ -770,6 +796,76 @@ $("przSend").onclick=()=>{
 $("m-admin").onclick=()=>{ setMode("admin"); adRender(); say(adPass ? "Panel administratora." : "Wpisz hasło administratora."); };
 
 // ---------- zgłoszenia usterek (sprzęt i obiekt) ----------
+// ---------- wydanie produktu, którego nie ma w bazie (zdjęcie) ----------
+let ostatniNieznany = "";
+let BRAK = {kod:"", fotki:[], jedn:"opakowanie", ile:1, kto:"", uwagi:""};
+let brakQ = LS.get("vm_brakQ", []);
+function brakOpen(){
+  const kod = linkKey || (st.co && !NAMES[st.co] ? st.co : "") || ostatniNieznany; ostatniNieznany="";
+  if(!$("linkbox").hidden) closeLink();
+  st=empty(); undo=[]; $("namebox").hidden=true;
+  BRAK = {kod, fotki:[], jedn:"opakowanie", ile:1, kto:me()||"", uwagi:""};
+  $("brakBox").hidden=false; render(); brakDraw(); camUnlock();
+  say("Zrób zdjęcie produktu, ustaw ilość i kto bierze, wyślij.");
+  setTimeout(()=>$("brakBox").scrollIntoView({behavior:"smooth", block:"start"}), 50);
+}
+function brakClose(){ $("brakBox").hidden=true; BRAK.fotki=[]; render(); }
+function brakDraw(){
+  $("brakFotki").innerHTML = BRAK.fotki.map((f,i)=>`<div style="position:relative"><img src="${f}" style="width:86px;height:110px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button data-d="${i}" style="position:absolute;top:2px;right:2px;width:auto;padding:2px 8px;margin:0;border-radius:8px;border:0;background:#0009;color:#fff">✕</button></div>`).join("");
+  $("brakKod").textContent = BRAK.kod ? "Kod z opakowania: "+BRAK.kod : "";
+  for(const b of $("brakJ").querySelectorAll("button")) b.classList.toggle("on", b.dataset.j===BRAK.jedn);
+  $("brakIle").value = BRAK.ile;
+  $("brakKto").innerHTML = OSOBY.filter(o=>o.imie!=="Nieznana").map(p=>`<button data-k="${esc(p.imie)}" class="${BRAK.kto===p.imie?"on":""}">${esc(p.imie)}</button>`).join("");
+  $("brakUwagi").value = BRAK.uwagi;
+  $("brakQ").textContent = brakQ.length ? "⏳ Czeka na wysłanie: "+brakQ.length+" (wyśle się samo, gdy będzie internet)" : "";
+}
+$("brakOpen1").onclick = brakOpen; $("brakOpen2").onclick = brakOpen;
+$("brakCancel").onclick = ()=>{ brakClose(); say(P("co")); };
+$("brakJ").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; BRAK.jedn=b.dataset.j; brakDraw(); });
+$("brakMinus").onclick=()=>{ BRAK.ile=Math.max(1,(+BRAK.ile||1)-1); brakDraw(); };
+$("brakPlus").onclick=()=>{ BRAK.ile=(+BRAK.ile||0)+1; brakDraw(); };
+$("brakIle").addEventListener("input",()=>{ BRAK.ile=parseInt($("brakIle").value,10)||""; });
+$("brakKto").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; BRAK.kto=b.dataset.k; brakDraw(); });
+$("brakUwagi").addEventListener("input",()=>{ BRAK.uwagi=$("brakUwagi").value; });
+$("brakFotki").addEventListener("click",e=>{ const b=e.target.closest("button[data-d]"); if(!b) return; BRAK.fotki.splice(+b.dataset.d,1); brakDraw(); });
+$("brakFile").addEventListener("change", async e=>{
+  const f=e.target.files[0]; e.target.value=""; if(!f) return;
+  if(BRAK.fotki.length>=3){ say("Wystarczą 3 zdjęcia.", "err"); return; }
+  try{
+    const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=URL.createObjectURL(f); });
+    const k=Math.min(1, 1600/Math.max(img.width,img.height)), c=document.createElement("canvas");
+    c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    let q=0.8, d=c.toDataURL("image/jpeg",q); while(d.length>700000 && q>0.4){ q-=0.1; d=c.toDataURL("image/jpeg",q); }
+    BRAK.fotki.push(d); brakDraw(); feedback(true);
+    say("Dodano zdjęcie. Jeśli nazwa jest z drugiej strony – zrób jeszcze jedno.", "ok");
+  }catch(err){ say("Nie udało się wczytać zdjęcia.", "err"); }
+});
+async function brakFlush(){
+  if(!API || !brakQ.length || brakFlush.busy) return;
+  brakFlush.busy = true;
+  try{
+    while(brakQ.length){
+      const res = await fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(brakQ[0])});
+      const j = await res.json();
+      if(!j.ok){ $("brakQ").textContent = "⚠ Serwer nie przyjął zdjęcia ("+(j.err||"błąd")+") – spróbuję ponownie później."; break; }
+      brakQ.shift(); try{ localStorage.setItem("vm_brakQ", JSON.stringify(brakQ)); }catch(e){}
+    }
+  }catch(e){}
+  brakFlush.busy = false; if(!$("brakBox").hidden) brakDraw();
+}
+$("brakSend").onclick=()=>{
+  if(!BRAK.fotki.length){ say("Zrób zdjęcie produktu.", "err"); feedback(false); return; }
+  if(!BRAK.kto){ say("Wybierz, kto bierze.", "err"); feedback(false); return; }
+  const ile=parseInt(BRAK.ile,10); if(!ile){ say("Podaj ilość.", "err"); feedback(false); return; }
+  const o={typ:"brak", id:"b"+Date.now().toString(36), t:Date.now(), lokal:LOKAL, kto:BRAK.kto, kod:BRAK.kod, ile, jedn:BRAK.jedn, uwagi:BRAK.uwagi||"", zdjecia:BRAK.fotki};
+  brakQ.push(o);
+  try{ localStorage.setItem("vm_brakQ", JSON.stringify(brakQ)); }catch(e){ brakQ.pop(); say("Za mało miejsca w telefonie na zdjęcia – usuń jedno zdjęcie.", "err"); return; }
+  const opis = (BRAK.uwagi||"produkt spoza bazy")+" – "+ile+" "+BRAK.jedn+" – "+BRAK.kto;
+  brakClose();
+  say("✔ Wysłano: "+opis+". Dodamy go do bazy. Następny towar: „📷 Skanuj kolejny kod”.", "ok"); feedback(true);
+  brakFlush();
+};
+
 let SPRZ = LS.get("vm_sprzet", {pom:{}, sp:{}});
 let ZGL = {kto: LS.get("vm_me",""), pom:"", sp:"", rodzaj:"sprzęt", pil:"normalne", foto:[]};
 const zglPomL = () => (SPRZ.pom && SPRZ.pom[LOKAL]) || [];
@@ -1381,7 +1477,7 @@ $("people").addEventListener("click",e=>{
   st.kto=b.dataset.kto; LS.set("vm_me", st.kto); render("kto"); say("✓ "+st.kto+" — "+P(nextStep()),"ok"); buzz(true);
 });
 $("confirmBtn").onclick=()=>{ if(document.activeElement===$("cntIn")) setQty($("cntIn").value); handle("VM:OK"); };
-$("cancelBtn").onclick=()=>{ st=empty(); undo=[]; render(); say("Anulowano. "+P("co")); window.scrollTo({top:0, behavior:"smooth"}); };
+$("cancelBtn").onclick=()=>{ st=empty(); undo=[]; render(); camUnlock(); say("Anulowano. "+P("co")); window.scrollTo({top:0, behavior:"smooth"}); };
 
 // ---------- nazwy towarów ----------
 let renaming = false;
@@ -1414,7 +1510,8 @@ function save(r){
   rows.unshift(r); rows = rows.slice(0,50); LS.set("vm_rows", rows); drawLog();
   queue.push(r); LS.set("vm_queue", queue);
   st = empty(); undo = []; render(); window.scrollTo({top:0, behavior:"smooth"});
-  say(`Zapisano: ${r.nazwa} – ${r.ile} ${r.jednostka} – ${r.kto}. Pomyłka? „Cofnij” w tabeli (5 min).`, "ok"); feedback(true);
+  say(`Zapisano: ${r.nazwa} – ${r.ile} ${r.jednostka} – ${r.kto}. Następny towar: „📷 Skanuj kolejny kod”. Pomyłka? „Cofnij” w tabeli (5 min).`, "ok"); feedback(true);
+  if(camLock) skanPauzaPokaz("✔ Zapisano – aparat zatrzymany");
   flush();
 }
 function pendingLocs(L){ const o={}; queue.filter(q=>q.typ==="miejsce" && (q.lokal||"001")===L).forEach(q=>o[q.kod]=q.miejsce); for(const k in o) if(!o[k]) delete o[k]; return o; }
@@ -1441,7 +1538,7 @@ function status(){
 }
 async function pull(){
   if(!API) return;
-  przFlush();
+  brakFlush(); przFlush();
   try{
     const res = await fetch(API + "?list=1");
     const j = await res.json();
@@ -1534,11 +1631,14 @@ async function startCam_(silent){
         const now=Date.now();
         if(text===lastCode && now-lastTime<1800) return;   // ten sam kod – odczekaj
         if(now-lastTime<600) return;                        // inny kod tuż po poprzednim – jeden skan = jedno piknięcie
-        if(skanPauza()){ if(now-lastTime>2500){ lastTime=now; say("⏸ Aparat czeka – najpierw zatwierdź albo anuluj ten towar.", "err"); } return; }
-        lastCode=text; lastTime=now; beep(true); buzz(true); flash(true); handle(text);   // piknięcie od razu po odczycie
+        if(camLock) return;                                 // zatrzymany – czeka na „Skanuj kolejny kod”
+        lastCode=text; lastTime=now; beep(true); buzz(true); flash(true);   // piknięcie od razu po odczycie
+        const lockNow = lockMode(); if(lockNow) camLockSet(true, "⏸ Zeskanowano – aparat zatrzymany");
+        handle(text);
+        if(lockNow && linkCb && !$("linkbox").hidden) camUnlock();   // czekamy na naszą etykietę z wieczka
       }, ()=>{});
     camOn = true; LS.set("vm_cam", true); $("camBtn").textContent="⏹ Wyłącz aparat"; $("camBtn").classList.add("stop");
-    setupZoom();
+    setupZoom(); if(camLock){ try{ cam.pause(true); }catch(e){} } skanPauzaPokaz();
     if(mode==="ekran" && nextStep()==="co") say("Zeskanuj kod kreskowy towaru.");
   }catch(e){
     if(silent) say("Kliknij 📷 Włącz aparat.");
@@ -1561,15 +1661,31 @@ function applyZoom(){
   try{ cam.applyVideoConstraints({advanced:[{zoom:zoomLevels[zoomIdx]}]}); $("zoomBtn").textContent="🔍 "+zoomLevels[zoomIdx]+"x"; }catch(e){}
 }
 async function stopCam(){
+  try{ if(camLock) cam.resume(); }catch(e){}
   try{ await cam.stop(); }catch(e){}
-  camOn=false; $("camBtn").textContent="📷 Włącz aparat"; $("camBtn").classList.remove("stop"); $("zoomBtn").hidden=true;
+  camOn=false; try{ skanPauzaPokaz(); }catch(e){} $("camBtn").textContent="📷 Włącz aparat"; $("camBtn").classList.remove("stop"); $("zoomBtn").hidden=true;
 }
 $("camBtn").onclick = ()=>{ if(camOn){ LS.set("vm_cam", false); stopCam(); } else startCam(); };
 // aparat włącza się sam, jeśli ostatnio był włączony (i przeglądarka ma już zgodę)
 // aparat tylko tam, gdzie się skanuje: Wydaj, Miejsca, Admin → Kody / Produkty
 // Wydaj: produkt już wybrany → kolejne kody są ignorowane (aparat zostaje włączony, bez ponownej zgody)
-function skanPauza(){ return mode==="ekran" && !!st.co && !renaming; }
-function skanPauzaPokaz(){ const a=$("camArea"); if(!a) return; const p=skanPauza(); a.classList.toggle("pauza", p); }
+// Po KAŻDYM odczycie aparat się zatrzymuje (obraz zamrożony, kolejne kody nie są czytane), aż ktoś kliknie „Skanuj kolejny kod”
+// albo Anuluj. Aparat zostaje włączony – bez ponownej zgody przeglądarki. Wyjątek: seryjne skanowanie (Miejsca, Admin → Kody)
+// i okienko „zeskanuj naszą etykietę z wieczka” (tam drugi skan jest potrzebny).
+function lockMode(){ return !(mode==="miejsca" || (mode==="admin" && adTab==="map")); }
+function skanPauza(){ return camLock; }
+function camLockSet(on, txt){
+  camLock = !!on;
+  if(cam && camOn){ try{ if(on) cam.pause(true); else cam.resume(); }catch(e){} }
+  skanPauzaPokaz(txt);
+}
+function skanPauzaPokaz(txt){
+  const a=$("camArea"); if(!a) return; a.classList.toggle("pauza", camLock); $("camLock").hidden = !camLock || !camOn;
+  if(txt) $("camLockT").textContent = txt;
+  $("camLockBtn").textContent = (mode==="ekran" && st.co) ? "↺ Anuluj i skanuj inny" : "📷 Skanuj kolejny kod";
+}
+function camUnlock(){ if(camLock){ lastTime=Date.now(); camLockSet(false); } }
+$("camLockBtn").onclick = ()=>{ camUnlock(); if(mode==="ekran" && st.co){ st=empty(); undo=[]; render(); } say(mode==="ekran" ? "Zeskanuj kod kreskowy towaru." : "Zeskanuj kod."); };
 function noCam(){ return mode==="zamow" || mode==="przyj" || (mode==="admin" && (!isAdmin() || !["map","prod","stan"].includes(adTab))); }
 function camVis(){
   // w Szukaj aparat jest pod wyszukiwarką, w pozostałych zakładkach na górze
