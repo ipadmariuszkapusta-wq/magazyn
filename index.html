@@ -467,7 +467,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796550990";
+const APP_VERSION = "1796555936";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 async function checkUpdate(){ try{ const v=(await fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.text())).trim(); if(v && v!==APP_VERSION && !st.co && !batch.length) location.reload(); }catch(e){} }
 setInterval(checkUpdate, 120000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpdate(); });
@@ -699,8 +699,8 @@ $("linkQ").addEventListener("input",()=>{
   const q=fold($("linkQ").value).trim(), box=$("linkRes");
   if(q.length<2){ box.innerHTML=""; return; }
   const words=q.split(/\s+/);
-  const list=Object.keys(NAMES).filter(k=>{ const t=fold(NAMES[k]+" "+k); return words.every(w=>t.includes(w) || (w.length>=5 && t.includes(w.slice(0,w.length-2)))); }).sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl"));
-  box.innerHTML = list.length ? list.slice(0,15).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">To ten ›</span><b>${esc(NAMES[k])}</b><span class="hint">${esc(k)}</span></li>`).join("") : "<li>Nic nie znaleziono.</li>";
+  const list=Object.keys(NAMES).filter(k=>{ const t=fold(NAMES[k]+" "+k); return words.every(w=>t.includes(w) || (w.length>=5 && t.includes(w.slice(0,w.length-2)))); }).sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl",{numeric:true}));
+  box.innerHTML = list.length ? list.slice(0,40).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">To ten ›</span><b>${esc(NAMES[k])}</b><span class="hint">${esc(k)}</span></li>`).join("") + (list.length>40 ? `<li class="hint">…i jeszcze ${list.length-40}. Dopisz więcej liter, żeby zawęzić.</li>` : "") : "<li>Nic nie znaleziono.</li>";
 });
 $("linkRes").addEventListener("click",e=>{
   const li=e.target.closest("li.pick"); if(!li || !linkCb) return;
@@ -909,7 +909,7 @@ function afDraw(){
   const opt = k => `<option value="${esc(k)}">${esc(NAMES[k]||k)} · ${esc(k)}</option>`;
   $("afList").innerHTML = AF.poz.map((p,i)=>{
     const ks = [p.kod, ...(p.alternatywy||[])].filter((k,j,a)=>k && NAMES[k] && a.indexOf(k)===j);
-    const sel = `<select data-i="${i}" class="afsel"><option value="">— nie ma w bazie / pomiń —</option>${ks.map(opt).join("")}<option disabled>──────────</option>${Object.keys(NAMES).filter(k=>!ks.includes(k)).sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl")).map(opt).join("")}</select>`;
+    const sel = `<select data-i="${i}" class="afsel"><option value="">— nie ma w bazie / pomiń —</option>${ks.map(opt).join("")}<option disabled>──────────</option>${Object.keys(NAMES).filter(k=>!ks.includes(k)).sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl",{numeric:true})).map(opt).join("")}</select>`;
     return `<div class="afrow ${p.pewnosc!=="wysoka"||!p.wyb?"low":""} ${p.wyb?"":"off"}">
       <div class="op">Na zdjęciu: ${esc(p.opis||"")}${p.pewnosc!=="wysoka"?" · <b>⚠ niepewne – sprawdź</b>":""}</div>
       ${sel}
@@ -1169,8 +1169,8 @@ $("adMapQ").addEventListener("input",()=>{
   const q=fold($("adMapQ").value).trim(), box=$("adMapRes");
   if(q.length<2){ box.innerHTML=""; return; }
   const words=q.split(/\s+/);
-  const list=Object.keys(NAMES).filter(k=>{ const t=fold(NAMES[k]+" "+k); return words.every(w=>t.includes(w) || (w.length>=5 && t.includes(w.slice(0,w.length-2)))); }).sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl"));
-  box.innerHTML = list.length ? list.slice(0,15).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">To ten ›</span><b>${esc(NAMES[k])}</b><span class="hint">${esc(k)}</span></li>`).join("") : "<li>Nic nie znaleziono.</li>";
+  const list=Object.keys(NAMES).filter(k=>{ const t=fold(NAMES[k]+" "+k); return words.every(w=>t.includes(w) || (w.length>=5 && t.includes(w.slice(0,w.length-2)))); }).sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl",{numeric:true}));
+  box.innerHTML = list.length ? list.slice(0,40).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">To ten ›</span><b>${esc(NAMES[k])}</b><span class="hint">${esc(k)}</span></li>`).join("") + (list.length>40 ? `<li class="hint">…i jeszcze ${list.length-40}. Dopisz więcej liter, żeby zawęzić.</li>` : "") : "<li>Nic nie znaleziono.</li>";
 });
 $("adMapRes").addEventListener("click",e=>{ const li=e.target.closest("li.pick"); if(li && adMap) adMapSave(li.dataset.k); });
 $("adMapCancel").onclick=()=>{ adMap=null; adMapDraw(); say("Anulowano."); };
@@ -1242,8 +1242,8 @@ $("adStQ").addEventListener("input",()=>{
   const q=fold($("adStQ").value).trim(), box=$("adStRes");
   if(q.length<2){ box.innerHTML=""; return; }
   const words=q.split(/\s+/);
-  const list=Object.keys(NAMES).filter(k=>{ const t=fold(NAMES[k]+" "+k); return words.every(w=>t.includes(w) || (w.length>=5 && t.includes(w.slice(0,w.length-2)))); }).sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl"));
-  box.innerHTML = list.length ? list.slice(0,15).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">Licz ›</span><b>${esc(NAMES[k])}</b><span class="hint">${esc(k)}${MIEJSCA[k]?" · 📍 "+esc(MIEJSCA[k]):""}</span>${kUw(k)}</li>`).join("") : "<li>Nic nie znaleziono.</li>";
+  const list=Object.keys(NAMES).filter(k=>{ const t=fold(NAMES[k]+" "+k); return words.every(w=>t.includes(w) || (w.length>=5 && t.includes(w.slice(0,w.length-2)))); }).sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl",{numeric:true}));
+  box.innerHTML = list.length ? list.slice(0,40).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">Licz ›</span><b>${esc(NAMES[k])}</b><span class="hint">${esc(k)}${MIEJSCA[k]?" · 📍 "+esc(MIEJSCA[k]):""}</span>${kUw(k)}</li>`).join("") + (list.length>40 ? `<li class="hint">…i jeszcze ${list.length-40}. Dopisz więcej liter, żeby zawęzić.</li>` : "") : "<li>Nic nie znaleziono.</li>";
 });
 $("adStRes").addEventListener("click",e=>{ const li=e.target.closest("li.pick"); if(li){ $("adStQ").blur(); adStOpen(li.dataset.k); } });
 $("adStList").addEventListener("click",e=>{ const b=e.target.closest("button[data-d]"); if(!b) return; adStBatch=adStBatch.filter(x=>!(x.kod===b.dataset.d && x.lokal===LOKAL)); LS.set("vm_stBatch", adStBatch); adStDraw(); });
@@ -1382,7 +1382,7 @@ function doSearch(code){
     if(q.length<2){ box.innerHTML='<li class="hint">Wpisz co najmniej 2 litery.</li>'; return; }
     const words=q.split(/\s+/);
     list=Object.keys(NAMES).filter(k=>{ const t=fold(NAMES[k]+" "+k); return words.every(w=>t.includes(w) || (w.length>=5 && t.includes(w.slice(0, w.length-2)))); });
-    list.sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl"));
+    list.sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl",{numeric:true}));
   }
   if(!list.length){ box.innerHTML='<li>Nic nie znaleziono.</li>'; return; }
   box.innerHTML=list.slice(0,40).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">Wydaj ›</span><b>${esc(NAMES[k]||"Nieznany towar")}</b><span class="hint">${esc(k)}</span><div class="where${MIEJSCA[k]?"":" none"}">${MIEJSCA[k]?"📍 "+esc(MIEJSCA[k]):"Brak przypisanego miejsca"}</div>${USTAWIL[k]?`<span class="hint">ustawił(a): ${esc(USTAWIL[k])}</span>`:""}${kUw(k)}</li>`).join("");
@@ -1411,8 +1411,8 @@ function zamSearch(){
   const raw=$("zamQ").value.trim(), q=fold(raw), box=$("zamRes");
   if(q.length<2){ box.innerHTML=""; return; }
   const words=q.split(/\s+/);
-  const list=Object.keys(NAMES).filter(k=>{ const t=fold(NAMES[k]+" "+k); return words.every(w=>t.includes(w) || (w.length>=5 && t.includes(w.slice(0,w.length-2)))); }).sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl"));
-  box.innerHTML = list.slice(0,12).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">＋ Dodaj</span><b>${esc(NAMES[k])}</b><span class="hint">${esc(k)}</span>${kUw(k)}</li>`).join("")
+  const list=Object.keys(NAMES).filter(k=>{ const t=fold(NAMES[k]+" "+k); return words.every(w=>t.includes(w) || (w.length>=5 && t.includes(w.slice(0,w.length-2)))); }).sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl",{numeric:true}));
+  box.innerHTML = list.slice(0,40).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">＋ Dodaj</span><b>${esc(NAMES[k])}</b><span class="hint">${esc(k)}</span>${kUw(k)}</li>`).join("")
     + `<li class="pick" data-t="1"><span class="go">＋ Dodaj</span><b>„${esc(raw)}”</b><span class="hint">nie ma na liście – dodaj jako opis</span></li>`;
 }
 function zamAdd(kod, nazwa){
@@ -1544,8 +1544,8 @@ function isSearch(){
   const q=fold($("isQ").value).trim(), box=$("isRes");
   if(q.length<2){ box.innerHTML=""; return; }
   const words=q.split(/\s+/);
-  const list=Object.keys(NAMES).filter(k=>{ const t=fold(NAMES[k]+" "+k); return words.every(w=>t.includes(w) || (w.length>=5 && t.includes(w.slice(0,w.length-2)))); }).sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl"));
-  box.innerHTML = list.length ? list.slice(0,15).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">Wydaj ›</span><b>${esc(NAMES[k])}</b><span class="hint">${esc(k)}${MIEJSCA[k]?" · 📍 "+esc(MIEJSCA[k]):""}</span>${kUw(k)}</li>`).join("") : "<li>Nic nie znaleziono.</li>";
+  const list=Object.keys(NAMES).filter(k=>{ const t=fold(NAMES[k]+" "+k); return words.every(w=>t.includes(w) || (w.length>=5 && t.includes(w.slice(0,w.length-2)))); }).sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl",{numeric:true}));
+  box.innerHTML = list.length ? list.slice(0,40).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">Wydaj ›</span><b>${esc(NAMES[k])}</b><span class="hint">${esc(k)}${MIEJSCA[k]?" · 📍 "+esc(MIEJSCA[k]):""}</span>${kUw(k)}</li>`).join("") + (list.length>40 ? `<li class="hint">…i jeszcze ${list.length-40}. Dopisz więcej liter, żeby zawęzić.</li>` : "") : "<li>Nic nie znaleziono.</li>";
 }
 $("isQ").addEventListener("input", isSearch);
 $("isRes").addEventListener("click",e=>{
