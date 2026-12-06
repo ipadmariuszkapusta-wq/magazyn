@@ -287,7 +287,7 @@
       </div>
       <div class="adsec" data-adtab="loc">
         <h3>📍 Rozkładanie na półki</h3>
-        <div class="hint">Przypisywanie towarów do szafy i półki.</div>
+        <div class="hint">Przypisywanie towarów do szafy i półki – tylko admin (asysta tego nie widzi).</div>
         <button class="big" id="adLoc">📍 Otwórz tryb Miejsca</button>
       </div>
       <div class="adsec" data-adtab="os">
@@ -499,7 +499,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796574115";
+const APP_VERSION = "1796574231";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 // Przeładuj tylko na NOWSZĄ wersję (serwery GitHub przez chwilę potrafią oddawać starszy version.txt) i z adresem ?v=…,
 // żeby telefon nie wziął starej strony z pamięci podręcznej.
@@ -799,6 +799,7 @@ function setMode(m){
   if(m!==mode) try{ arStopF(); }catch(e){}
   mode=m; LS.set("vm_mode", m); document.body.dataset.mode=m;
   arMount();
+  try{ adVis(); }catch(e){}
   camUnlock();
   camVis();
   if(m==="ekran" && st.co && !st.ile) st.ile="1";
@@ -1448,7 +1449,8 @@ $("adStSave").onclick=async()=>{
   }catch(e){ say("Brak połączenia – paczka czeka na telefonie, spróbuj Zapisz za chwilę.", "err"); feedback(false); adStDraw(); }
 };
 adStDraw();
-function adVis(){ $("m-miejsca").hidden = !adPass; $("m-zglos").hidden = !adPass; if(!adPass) $("rename").hidden = true; }   // Zgłoś: na razie tylko admin (wersja testowa)
+function adVis(){ $("m-miejsca").hidden = !(adPass && mode==="miejsca"); $("m-zglos").hidden = !adPass;   // Miejsca: tylko z Admin → Półki (przycisk na górze widać tylko w trakcie)
+  if(!adPass) $("rename").hidden = true; }   // Zgłoś: na razie tylko admin (wersja testowa)
 
 function adRender(){
   adVis();
