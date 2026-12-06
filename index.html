@@ -483,7 +483,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796560100";
+const APP_VERSION = "1796560199";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 async function checkUpdate(){ try{ const v=(await fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.text())).trim(); if(v && v!==APP_VERSION && !st.co && !batch.length) location.reload(); }catch(e){} }
 setInterval(checkUpdate, 120000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpdate(); });
@@ -1025,7 +1025,7 @@ async function arStart(){
   arLoadList();
   if(camOn) try{ await stopCam(); }catch(e){}
   try{
-    AR.stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment", width:{ideal:1280}, height:{ideal:720}}, audio:false});
+    AR.stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment", width:{ideal:1920}, height:{ideal:1080}}, audio:false});
   }catch(e){ say("Brak dostępu do aparatu: "+e.message, "err"); return; }
   const v=$("arVid"); v.srcObject=AR.stream; await v.play();
   $("arWrap").hidden=false; AR.on=true; AR.seen={}; AR.frames=0; AR.ms=0; AR.t0=performance.now();
@@ -1054,12 +1054,12 @@ async function arLoop(){
   if(!AR.on) return;
   const v=$("arVid"); if(!v.videoWidth){ AR.timer=setTimeout(arLoop,100); return; }
   const t1=performance.now();
-  const W=AR.zx ? 960 : 640, k=Math.min(1, W/v.videoWidth), w=Math.round(v.videoWidth*k), h=Math.round(v.videoHeight*k);
+  const W=AR.zx ? 1920 : 640, k=Math.min(1, W/v.videoWidth), w=Math.round(v.videoWidth*k), h=Math.round(v.videoHeight*k);
   const sm=AR.sm; if(sm.width!==w){ sm.width=w; sm.height=h; } const c=sm.getContext("2d",{willReadFrequently:true}); c.drawImage(v,0,0,w,h);
   const now=Date.now();
   if(AR.zx){
     try{
-      const res = await ZXingWASM.readBarcodes(c.getImageData(0,0,w,h), {formats:["QRCode"], maxNumberOfSymbols:12, tryHarder:false, tryRotate:false, tryInvert:false, tryDownscale:true});
+      const res = await ZXingWASM.readBarcodes(c.getImageData(0,0,w,h), {formats:["QRCode"], maxNumberOfSymbols:40, tryHarder:true, tryRotate:false, tryInvert:false, tryDownscale:false});
       for(const r of res){ if(!r.isValid || !r.text) continue; const P=r.position;
         const pts=[P.topLeft,P.topRight,P.bottomRight,P.bottomLeft].map(q=>({x:q.x/w, y:q.y/h}));
         AR.seen[r.text]={kod:arKod(r.text), pts, t:now}; }
