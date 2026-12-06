@@ -126,6 +126,7 @@
   .zglnow{margin:4px 0;font-size:15px}
   .zglnow b{font-size:17px}
   .zglsel{width:100%;font-size:16px;padding:10px;border:2px solid var(--line);border-radius:12px;background:#fff;margin-top:6px}
+  .av.lekav{width:28px;height:28px;font-size:12px}
   .adsec{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
   .adsec h3{margin:0 0 8px;font-size:16px}
   .adsec input:not([type=checkbox]){width:100%;padding:12px;font-size:16px;border:1px solid var(--line);border-radius:10px;margin-top:6px}
@@ -272,7 +273,7 @@
       <div class="srow"><input id="adPass" type="password" inputmode="numeric" placeholder="Hasło" autocomplete="off"><button class="sm" id="adGo">Wejdź</button></div>
     </div>
     <div id="adBody" hidden>
-      <div class="adtabs" id="adTabs"><button data-t="map">🔗 Kody</button><button data-t="loc">📍 Półki</button><button data-t="os">👤 Osoby</button><button data-t="lek">🩺 Lekarze</button><button data-t="foto">📷 Ze zdjęcia</button><button data-t="ar">🔮 AR (test)</button><button data-t="stan">📊 Stany</button><button data-t="prod">📦 Produkty</button><button data-t="wyd">🧾 Wydania</button></div>
+      <div class="adtabs" id="adTabs"><button data-t="loc">📍 Półki</button><button data-t="os">👤 Osoby</button><button data-t="lek">🩺 Lekarze</button><button data-t="foto">📷 Ze zdjęcia</button><button data-t="stan">📋 Inwentaryzacja</button><button data-t="prod">📦 Produkty</button><button data-t="wyd">🧾 Kontrola wydań</button></div>
       <div id="adCamSlot"></div>
       <div class="adsec" data-adtab="map">
         <h3>🔗 Mapowanie kodów z opakowań</h3>
@@ -305,10 +306,19 @@
         <ul class="adlist" id="adLek"></ul>
         <div class="tl">Dodaj lekarza</div>
         <input id="adLekName" placeholder="np. dr Anna Kowalska" autocomplete="off">
+        <div class="adphoto">
+          <div class="av big" id="adLekPrev">📷</div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <label class="sm filebtn">📷 Zrób zdjęcie<input type="file" id="adLekCam" accept="image/*" capture="environment" hidden></label>
+            <label class="sm filebtn">🖼 Z galerii<input type="file" id="adLekGal" accept="image/*" hidden></label>
+          </div>
+        </div>
+        <div class="hint">Zdjęcie przy lekarzu, który już jest na liście: dotknij jego kółka.</div>
+        <input type="file" id="adLekZm" accept="image/*" hidden>
         <button class="big ok" id="adLekAdd">➕ Dodaj lekarza</button>
       </div>
       <div class="adsec" data-adtab="stan">
-        <h3>📊 Stany magazynowe – liczenie</h3>
+        <h3>📋 Inwentaryzacja – liczenie stanów</h3>
         <div class="hint">Zeskanuj produkt (nasz kod albo kod z opakowania), wpisz ile jest i skanuj następny – policzony produkt sam trafia do paczki. Na koniec <b>Zapisz paczkę</b> (np. po całej półce).</div>
         <div class="locnow"><div class="v" id="adStNow" style="font-size:17px">— zeskanuj produkt —</div></div>
         <div id="adStCard" hidden>
@@ -356,19 +366,8 @@
           <button class="sm cancel" id="afClear">Wyczyść</button>
         </div>
       </div>
-      <div class="adsec" data-adtab="ar">
-        <h3>🔮 AR – zdjęcie produktu zamiast kodu QR (test)</h3>
-        <div class="hint">Najedź aparatem na nasze kody QR na pudełkach – w miejscu kodu pojawi się zdjęcie produktu. Dotknij produktu na ekranie, żeby dodać albo zmienić jego zdjęcie. Licznik w rogu pokazuje szybkość.</div>
-        <div id="arHostAd"><div id="arBox">
-        <div class="row" style="gap:8px;margin:8px 0"><button class="big ok" id="arGo">🔮 Przeglądaj półkę</button><button class="big" id="arStop" disabled>■ Stop</button></div>
-        <div id="arWrap" hidden><video id="arVid" playsinline muted></video><canvas id="arCv"></canvas><div id="arStat"></div></div>
-        <div id="arSheet" hidden></div>
-        <input type="file" id="arFile" accept="image/*" capture="environment" hidden>
-        <div class="hint" id="arInfo" style="margin-top:6px"></div>
-        </div></div>
-      </div>
       <div class="adsec" data-adtab="wyd">
-        <h3>🧾 Wydania</h3>
+        <h3>🧾 Kontrola wydań</h3>
         <div class="tl">Usuń wszystkie wydania do dnia (włącznie)</div>
         <div class="srow"><input id="adDate" type="date"><button class="sm danger" id="adDelDate">Usuń</button></div>
         <div class="tl">Albo zaznacz pojedyncze</div>
@@ -431,6 +430,14 @@
     <button class="big ok" id="zglSend" style="margin-top:10px">📨 Wyślij zgłoszenie</button>
   </div>
 
+  <div hidden><div id="arHostAd"><div id="arBox">
+        <div class="row" style="gap:8px;margin:8px 0"><button class="big ok" id="arGo">🔮 Przeglądaj półkę</button><button class="big" id="arStop" disabled>■ Stop</button></div>
+        <div id="arWrap" hidden><video id="arVid" playsinline muted></video><canvas id="arCv"></canvas><div id="arStat"></div></div>
+        <div id="arSheet" hidden></div>
+        <input type="file" id="arFile" accept="image/*" capture="environment" hidden>
+        <div class="hint" id="arInfo" style="margin-top:6px"></div>
+        </div></div>
+      </div>
   <div id="searchPanel" hidden>
     <div class="srow"><input id="q" placeholder="Wpisz nazwę lub kod, np. igły" autocomplete="off"><button id="mic" title="Powiedz">🎤</button></div>
     <ul class="res" id="res"></ul>
@@ -487,7 +494,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796573203";
+const APP_VERSION = "1796573339";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 // Przeładuj tylko na NOWSZĄ wersję (serwery GitHub przez chwilę potrafią oddawać starszy version.txt) i z adresem ?v=…,
 // żeby telefon nie wziął starej strony z pamięci podręcznej.
@@ -1298,7 +1305,7 @@ async function adPost(body){
   return r.json();
 }
 // zakładki panelu admina
-let adTab = LS.get("vm_adtab","map");
+let adTab = LS.get("vm_adtab","stan"); if(adTab==="map" || adTab==="ar") adTab="stan";   // Kody i AR (test) schowane
 function adShowTab(t, quiet){
   adTab=t; LS.set("vm_adtab", t);
   for(const b of $("adTabs").querySelectorAll("button")) b.classList.toggle("on", b.dataset.t===t);
@@ -1572,7 +1579,8 @@ let LEKARZE = LS.get("vm_lekarze", []);
 let ZAM = LS.get("vm_zam", {lekarz:"", items:[], uwagi:""});
 function zamSave(){ LS.set("vm_zam", ZAM); }
 function zamDraw(){
-  $("zamLek").innerHTML = LEKARZE.length ? LEKARZE.map(l=>`<button data-l="${esc(l)}" class="${l===ZAM.lekarz?"on":""}">${esc(l)}</button>`).join("") : '<span class="hint">Brak lekarzy – administrator dodaje ich w Admin → Lekarze.</span>';
+  lekFotoLoad();
+  $("zamLek").innerHTML = LEKARZE.length ? LEKARZE.map(l=>`<button data-l="${esc(l)}" class="${l===ZAM.lekarz?"on":""}" style="display:inline-flex;align-items:center;gap:6px">${lekAv(l,"lekav")}${esc(l)}</button>`).join("") : '<span class="hint">Brak lekarzy – administrator dodaje ich w Admin → Lekarze.</span>';
   if(document.activeElement!==$("zamUwagi")) $("zamUwagi").value = ZAM.uwagi||"";
   $("zamCnt").textContent = ZAM.items.length ? "("+ZAM.items.length+")" : "";
   $("zamList").innerHTML = ZAM.items.length ? ZAM.items.map((it,i)=>`<li>${it.foto?`<img class="th" src="${it.foto}" alt="">`:""}<span class="grow">${it.foto?`<input class="fn" data-n="${i}" value="${esc(it.nazwa==="(zdjęcie)"?"":it.nazwa)}" placeholder="opis (opcjonalnie)" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:14px">`:`<b>${esc(it.nazwa)}</b>`}${it.kod?`<br><span class="hint">${esc(it.kod)}</span>${kUw(it.kod)}`:(it.foto?'':'<br><span class="hint">opis tekstem</span>')}</span>
@@ -1660,13 +1668,45 @@ $("zamSend").onclick=()=>{
   };
 })();
 // admin: lekarze
-function adDrawLek(){
-  $("adLek").innerHTML = LEKARZE.length ? LEKARZE.map(l=>`<li><span class="grow">${esc(l)}</span><button class="x" data-dl="${esc(l)}" title="Usuń">✕</button></li>`).join("") : '<li class="hint">Brak lekarzy.</li>';
+// zdjęcia lekarzy: te same co zdjęcia produktów (Dysk + zakładka „Zdjęcia produktów”), klucz „LEK:imię”
+let LEKFOTO = LS.get("vm_lekFoto", {});
+const lekUrl = id => "https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w200";
+const lekAv = (l, cls) => LEKFOTO[l] ? `<img class="av ${cls||""}" src="${lekUrl(LEKFOTO[l])}" alt="">` : `<div class="av ${cls||""}" style="background:#94a3b8">${esc((l.replace(/^dr\.?\s*/i,"")[0]||"?").toUpperCase())}</div>`;
+async function lekFotoLoad(){
+  if(!API || lekFotoLoad.done) return; lekFotoLoad.done=true;
+  try{ const j=await (await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({typ:"zdjecia_lista"})})).json();
+    if(j.ok){ const m={}; for(const k in (j.zdjecia||{})) if(k.startsWith("LEK:")) m[k.slice(4)]=j.zdjecia[k]; LEKFOTO=m; LS.set("vm_lekFoto", LEKFOTO); if(mode==="zamow") zamDraw(); if(mode==="admin") adDrawLek(); } }catch(e){ lekFotoLoad.done=false; }
 }
+async function lekFotoPlik(f){   // kwadrat 400 px JPEG
+  const bmp=await createImageBitmap(f); const S=400, m=Math.min(bmp.width,bmp.height);
+  const cv=document.createElement("canvas"); cv.width=cv.height=S;
+  cv.getContext("2d").drawImage(bmp,(bmp.width-m)/2,(bmp.height-m)/2,m,m,0,0,S,S);
+  return cv.toDataURL("image/jpeg",0.8);
+}
+async function lekFotoZapisz(imie, d){
+  const j=await adPost({typ:"zdjecie_prod", kod:"LEK:"+imie, nazwa:"Lekarz: "+imie, kto:me()||"Admin", zdjecie:d});
+  if(!j.ok) throw new Error(j.err||"błąd"); LEKFOTO[imie]=j.id; LS.set("vm_lekFoto", LEKFOTO);
+}
+let adLekFoto="", adLekZmien="";
+function adDrawLek(){
+  lekFotoLoad();
+  $("adLek").innerHTML = LEKARZE.length ? LEKARZE.map(l=>`<li><span data-lf="${esc(l)}" style="cursor:pointer" title="Dodaj / zmień zdjęcie">${lekAv(l)}</span><span class="grow">${esc(l)}</span><button class="x" data-dl="${esc(l)}" title="Usuń">✕</button></li>`).join("") : '<li class="hint">Brak lekarzy.</li>';
+}
+for(const id of ["adLekCam","adLekGal"]) $(id).addEventListener("change", async e=>{
+  const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f) return;
+  try{ adLekFoto=await lekFotoPlik(f); $("adLekPrev").outerHTML=`<img class="av big" id="adLekPrev" src="${adLekFoto}" alt="">`; }catch(err){ say("Nie udało się wczytać zdjęcia.", "err"); }
+});
+$("adLek").addEventListener("click", e=>{ const sp=e.target.closest("[data-lf]"); if(!sp) return; adLekZmien=sp.dataset.lf; $("adLekZm").click(); });
+$("adLekZm").addEventListener("change", async e=>{
+  const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f || !adLekZmien) return;
+  try{ say("Zapisuję zdjęcie…"); await lekFotoZapisz(adLekZmien, await lekFotoPlik(f)); adDrawLek(); say("✔ Zdjęcie: "+adLekZmien, "ok"); feedback(true); }catch(err){ say("Nie udało się zapisać zdjęcia: "+err.message, "err"); }
+});
 $("adLekAdd").onclick=async ()=>{
   const n=$("adLekName").value.trim(); if(n.length<2) return;
   try{ const j=await adPost({typ:"lekarz_dodaj", imie:n}); if(!j.ok) throw 0;
-    if(!LEKARZE.includes(n)) LEKARZE.push(n); LS.set("vm_lekarze", LEKARZE); $("adLekName").value=""; adDrawLek(); say("Dodano: "+n, "ok"); feedback(true);
+    if(!LEKARZE.includes(n)) LEKARZE.push(n); LS.set("vm_lekarze", LEKARZE); $("adLekName").value="";
+    if(adLekFoto){ try{ await lekFotoZapisz(n, adLekFoto); }catch(err){ say("Dodano lekarza, ale zdjęcie się nie zapisało: "+err.message, "err"); } }
+    adLekFoto=""; $("adLekPrev").outerHTML='<div class="av big" id="adLekPrev">📷</div>'; adDrawLek(); say("Dodano: "+n, "ok"); feedback(true);
   }catch(e){ say("Nie udało się dodać lekarza.", "err"); }
 };
 $("adLek").addEventListener("click", async e=>{
