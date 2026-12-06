@@ -273,7 +273,7 @@
       <div class="srow"><input id="adPass" type="password" inputmode="numeric" placeholder="Hasło" autocomplete="off"><button class="sm" id="adGo">Wejdź</button></div>
     </div>
     <div id="adBody" hidden>
-      <div class="adtabs" id="adTabs"><button data-t="loc">📍 Półki</button><button data-t="os">👤 Osoby</button><button data-t="lek">🩺 Lekarze</button><button data-t="foto">📷 Ze zdjęcia</button><button data-t="stan">📋 Inwentaryzacja</button><button data-t="prod">📦 Produkty</button><button data-t="wyd">🧾 Kontrola wydań</button></div>
+      <div class="adtabs" id="adTabs"><button data-t="loc">📍 Półki</button><button data-t="os">👤 Asysta</button><button data-t="lek">🩺 Lekarze</button><button data-t="foto">📷 Ze zdjęcia</button><button data-t="stan">📋 Inwentaryzacja</button><button data-t="prod">📦 Produkty</button><button data-t="wyd">🧾 Kontrola wydań</button></div>
       <div id="adCamSlot"></div>
       <div class="adsec" data-adtab="map">
         <h3>🔗 Mapowanie kodów z opakowań</h3>
@@ -291,14 +291,19 @@
         <button class="big" id="adLoc">📍 Otwórz tryb Miejsca</button>
       </div>
       <div class="adsec" data-adtab="os">
-        <h3>👤 Osoby</h3>
+        <h3>👤 Asysta</h3>
         <ul class="adlist" id="adPeople"></ul>
-        <div class="tl">Dodaj osobę</div>
+        <div class="tl">Dodaj osobę z asysty</div>
         <input id="adName" placeholder="Imię (i nazwisko)" autocomplete="off">
         <div class="adphoto">
           <div class="av big" id="adPrev">📷</div>
-          <label class="sm filebtn">Zrób / wybierz zdjęcie<input type="file" id="adFile" accept="image/*" capture="user" hidden></label>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <label class="sm filebtn">📷 Zrób zdjęcie<input type="file" id="adFile" accept="image/*" capture="user" hidden></label>
+            <label class="sm filebtn">🖼 Z galerii<input type="file" id="adFileGal" accept="image/*" hidden></label>
+          </div>
         </div>
+        <div class="hint">Zdjęcie przy osobie, która już jest na liście: dotknij jej kółka.</div>
+        <input type="file" id="adOsZm" accept="image/*" hidden>
         <button class="big ok" id="adAddPerson">➕ Dodaj osobę</button>
       </div>
       <div class="adsec" data-adtab="lek">
@@ -494,7 +499,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796573339";
+const APP_VERSION = "1796574115";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 // Przeładuj tylko na NOWSZĄ wersję (serwery GitHub przez chwilę potrafią oddawać starszy version.txt) i z adresem ?v=…,
 // żeby telefon nie wziął starej strony z pamięci podręcznej.
@@ -1454,7 +1459,7 @@ function adRender(){
   $("adPeople").innerHTML = OSOBY.length ? OSOBY.map((o,i)=>{
     const u=photoUrl(o.zdjecie), col=/^nieznan/i.test(o.imie)?"#9ca3af":COLORS[i%COLORS.length];
     const av = u ? `<img class="av" src="${esc(u)}" alt="">` : `<div class="av" style="background:${col}">${esc(initials(o.imie))}</div>`;
-    return `<li>${av}<span class="grow">${esc(o.imie)}</span><button class="x" data-del="${esc(o.imie)}" title="Usuń">✕</button></li>`;
+    return `<li><span data-osf="${esc(o.imie)}" style="cursor:pointer" title="Dodaj / zmień zdjęcie">${av}</span><span class="grow">${esc(o.imie)}</span><button class="x" data-del="${esc(o.imie)}" title="Usuń">✕</button></li>`;
   }).join("") : '<li class="hint">Brak osób.</li>';
   adLoadWyd(); adDrawLek();
 }
@@ -1470,15 +1475,19 @@ $("adGo").onclick = async ()=>{
 $("adPass").addEventListener("keydown",e=>{ if(e.key==="Enter") $("adGo").click(); });
 $("adOut").onclick=()=>{ adPass=""; try{ sessionStorage.removeItem("vm_ad"); }catch(e){} adMap=null; adMapDraw(); adRender(); say("Wylogowano z panelu."); };
 // zdjęcie: kadrowanie do kwadratu 160 px, JPEG
-$("adFile").addEventListener("change", async e=>{
+async function osFotoPlik(f){ const bmp=await createImageBitmap(f); const S=160, m=Math.min(bmp.width,bmp.height);
+  const cv=document.createElement("canvas"); cv.width=cv.height=S; cv.getContext("2d").drawImage(bmp,(bmp.width-m)/2,(bmp.height-m)/2,m,m,0,0,S,S);
+  return cv.toDataURL("image/jpeg",0.7); }
+for(const id of ["adFile","adFileGal"]) $(id).addEventListener("change", async e=>{
   const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f) return;
-  try{
-    const bmp=await createImageBitmap(f); const S=160, m=Math.min(bmp.width,bmp.height);
-    const cv=document.createElement("canvas"); cv.width=cv.height=S;
-    cv.getContext("2d").drawImage(bmp,(bmp.width-m)/2,(bmp.height-m)/2,m,m,0,0,S,S);
-    adPhoto=cv.toDataURL("image/jpeg",0.7);
-    $("adPrev").outerHTML=`<img class="av big" id="adPrev" src="${adPhoto}" alt="">`;
-  }catch(err){ say("Nie udało się wczytać zdjęcia.", "err"); }
+  try{ adPhoto=await osFotoPlik(f); $("adPrev").outerHTML=`<img class="av big" id="adPrev" src="${adPhoto}" alt="">`; }catch(err){ say("Nie udało się wczytać zdjęcia.", "err"); }
+});
+let adOsZmien="";
+$("adPeople").addEventListener("click", e=>{ const sp=e.target.closest("[data-osf]"); if(!sp) return; adOsZmien=sp.dataset.osf; $("adOsZm").click(); });
+$("adOsZm").addEventListener("change", async e=>{
+  const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f || !adOsZmien) return;
+  try{ say("Zapisuję zdjęcie…"); const d=await osFotoPlik(f); const j=await adPost({typ:"osoba_dodaj", imie:adOsZmien, zdjecie:d}); if(!j.ok) throw new Error(j.err||"błąd");
+    await pull(); adRender(); say("✔ Zdjęcie: "+adOsZmien, "ok"); feedback(true); }catch(err){ say("Nie udało się zapisać zdjęcia: "+err.message, "err"); }
 });
 $("adAddPerson").onclick = async ()=>{
   const imie=$("adName").value.trim(); if(imie.length<2){ say("Wpisz imię.", "err"); return; }
