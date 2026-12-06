@@ -126,6 +126,8 @@
   .zglnow{margin:4px 0;font-size:15px}
   .zglnow b{font-size:17px}
   .zglsel{width:100%;font-size:16px;padding:10px;border:2px solid var(--line);border-radius:12px;background:#fff;margin-top:6px}
+  #meAv .av{width:34px;height:34px;font-size:13px;flex:0 0 auto;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+  #meAv{display:inline-flex;vertical-align:middle;margin-right:6px}
   .av.lekav{width:28px;height:28px;font-size:12px}
   .adsec{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
   .adsec h3{margin:0 0 8px;font-size:16px}
@@ -207,7 +209,7 @@
 <div class="wrap">
   <h1>Magazyn – wydawanie <span class="dot" id="net">…</span></h1>
   <div class="modes"><button id="m-ekran">📦 Wydaj</button><button id="m-miejsca" hidden>📍 Miejsca</button><button id="m-szukaj">🔍 Szukaj</button><button id="m-zamow">🛒 Zamów</button><button id="m-przyj">📥 Przyjmij</button><button id="m-zglos" hidden>🛠️ Zgłoś</button><button id="m-admin">🎛️ Admin</button></div>
-  <div class="mebar" id="meBar" hidden>👤 <b id="meName"></b><select id="lokSel" title="Lokal"></select><a href="#" id="meChange">zmień osobę</a></div>
+  <div class="mebar" id="meBar" hidden><span id="meAv"></span><b id="meName"></b><select id="lokSel" title="Lokal"></select><a href="#" id="meChange">zmień osobę</a></div>
   <div id="whoBox" hidden>
     <h2>Kto korzysta z tego telefonu?</h2>
     <div class="hint">Wybierz siebie – aplikacja zapamięta i będzie Cię wpisywać przy wydaniach i rozkładaniu towaru.</div>
@@ -254,6 +256,7 @@
     <button id="kbGo">OK</button>
   </div>
   
+  <div id="adTabsHost"></div>
   <div id="locPanel" hidden>
     <div id="locWho"><div class="tl">Kto rozkłada</div>
     <div class="people" id="locPeople"></div></div>
@@ -273,7 +276,7 @@
       <div class="srow"><input id="adPass" type="password" inputmode="numeric" placeholder="Hasło" autocomplete="off"><button class="sm" id="adGo">Wejdź</button></div>
     </div>
     <div id="adBody" hidden>
-      <div class="adtabs" id="adTabs"><button data-t="loc">📍 Półki</button><button data-t="os">👤 Asysta</button><button data-t="lek">🩺 Lekarze</button><button data-t="foto">📷 Ze zdjęcia</button><button data-t="stan">📋 Inwentaryzacja</button><button data-t="prod">📦 Produkty</button><button data-t="wyd">🧾 Kontrola wydań</button></div>
+      <div class="adtabs" id="adTabs"><button data-t="loc">📍 Półki</button><button data-t="os">👤 Asysta</button><button data-t="lek">🩺 Lekarze</button><button data-t="foto">📷 Ze zdjęcia</button><button data-t="stan">📋 Inwentaryzacja</button><button data-t="prod">📦 Produkty</button><button data-t="wyd">🧾 Kontrola wydań</button><button data-t="zgl">🛠️ Zgłoś (test)</button></div>
       <div id="adCamSlot"></div>
       <div class="adsec" data-adtab="map">
         <h3>🔗 Mapowanie kodów z opakowań</h3>
@@ -284,11 +287,6 @@
           <ul class="res" id="adMapRes"></ul>
           <div class="row"><button class="sm" id="adMapNew">To nowy produkt</button><button class="sm cancel" id="adMapCancel">Anuluj</button></div>
         </div>
-      </div>
-      <div class="adsec" data-adtab="loc">
-        <h3>📍 Rozkładanie na półki</h3>
-        <div class="hint">Przypisywanie towarów do szafy i półki – tylko admin (asysta tego nie widzi).</div>
-        <button class="big" id="adLoc">📍 Otwórz tryb Miejsca</button>
       </div>
       <div class="adsec" data-adtab="os">
         <h3>👤 Asysta</h3>
@@ -497,7 +495,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796574328";
+const APP_VERSION = "1796574401";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 // Przeładuj tylko na NOWSZĄ wersję (serwery GitHub przez chwilę potrafią oddawać starszy version.txt) i z adresem ?v=…,
 // żeby telefon nie wziął starej strony z pamięci podręcznej.
@@ -775,7 +773,7 @@ function drawPeopleIn(box){
   for(const img of box.querySelectorAll("img.av")) img.addEventListener("error",()=>{ const d=document.createElement("div"); d.className="av"; d.style.background=img.dataset.col; d.textContent=img.dataset.ini; img.replaceWith(d); });
 }
 function renderTouch(){
-  for(const b of document.querySelectorAll(".modes button")) b.classList.toggle("on", b.id==="m-"+mode);
+  for(const b of document.querySelectorAll(".modes button")) b.classList.toggle("on", b.id==="m-"+(mode==="miejsca"||mode==="zglos" ? "admin" : mode));
   const issue = mode==="ekran";
   $("steps").hidden = !issue; $("hist").hidden = !issue;
   $("locPanel").hidden = mode!=="miejsca"; $("searchPanel").hidden = mode!=="szukaj"; $("zamPanel").hidden = mode!=="zamow"; $("przPanel").hidden = mode!=="przyj"; $("zglPanel").hidden = mode!=="zglos"; $("adminPanel").hidden = mode!=="admin";
@@ -1308,7 +1306,7 @@ async function adPost(body){
   return r.json();
 }
 // zakładki panelu admina
-let adTab = LS.get("vm_adtab","stan"); if(adTab==="map" || adTab==="ar") adTab="stan";   // Kody i AR (test) schowane
+let adTab = LS.get("vm_adtab","stan"); if(["map","ar","loc","zgl"].includes(adTab)) adTab="stan";   // Kody i AR (test) schowane
 function adShowTab(t, quiet){
   adTab=t; LS.set("vm_adtab", t);
   for(const b of $("adTabs").querySelectorAll("button")) b.classList.toggle("on", b.dataset.t===t);
@@ -1322,7 +1320,11 @@ function adShowTab(t, quiet){
   else if(t==="prod") say("Zeskanuj albo wpisz kod produktu, podaj nazwę i zapisz.");
   else if(t==="stan"){ adStDraw(); say("Zeskanuj produkt i wpisz, ile go jest."); }
 }
-$("adTabs").addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) adShowTab(b.dataset.t); });
+$("adTabs").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; const t=b.dataset.t;
+  if(t==="loc") return setMode("miejsca");          // Półki i Zgłoś działają pod paskiem zakładek admina
+  if(t==="zgl") return setMode("zglos");
+  if(mode!=="admin"){ adTab=t; LS.set("vm_adtab", t); setMode("admin"); adRender(); }
+  adShowTab(t); });
 // mapowanie kodów (tylko admin)
 let adMap = null;   // {key, waznosc} – czekający kod z opakowania
 function adMapDraw(){
@@ -1357,7 +1359,6 @@ $("adMapQ").addEventListener("input",()=>{
 $("adMapRes").addEventListener("click",e=>{ const li=e.target.closest("li.pick"); if(li && adMap) adMapSave(li.dataset.k); });
 $("adMapCancel").onclick=()=>{ adMap=null; adMapDraw(); say("Anulowano."); };
 $("adMapNew").onclick=()=>{ if(!adMap) return; const k=adMap.key; adMap=null; adMapDraw(); adShowTab("prod"); $("adCode").value=k; adShowProd(); $("adPName").focus(); say("Wpisz nazwę nowego produktu i Zapisz.", "ok"); };
-$("adLoc").onclick=()=>setMode("miejsca");
 // ── Stany: liczenie (admin) ──
 let adSt = null;                                   // {kod, jedn, ile}
 let adStBatch = LS.get("vm_stBatch", []);          // [{kod, jedn, stan, lokal}]
@@ -1446,7 +1447,12 @@ $("adStSave").onclick=async()=>{
   }catch(e){ say("Brak połączenia – paczka czeka na telefonie, spróbuj Zapisz za chwilę.", "err"); feedback(false); adStDraw(); }
 };
 adStDraw();
-function adVis(){ $("m-miejsca").hidden = !(adPass && mode==="miejsca"); $("m-zglos").hidden = !adPass;   // Miejsca: tylko z Admin → Półki (przycisk na górze widać tylko w trakcie)
+function adVis(){ $("m-miejsca").hidden = true; $("m-zglos").hidden = true;   // Miejsca i Zgłoś – zakładki w panelu Admin
+  const sub = adPass && (mode==="miejsca"||mode==="zglos"), tb=$("adTabs");
+  if(sub && tb.parentNode!==$("adTabsHost")) $("adTabsHost").appendChild(tb);
+  else if(!sub && tb.parentNode!==$("adBody")) $("adBody").insertBefore(tb, $("adCamSlot"));
+  if(sub) for(const b of tb.querySelectorAll("button")) b.classList.toggle("on", b.dataset.t===(mode==="miejsca"?"loc":"zgl"));
+  else for(const b of tb.querySelectorAll("button")) b.classList.toggle("on", b.dataset.t===adTab);   // Miejsca: tylko z Admin → Półki (przycisk na górze widać tylko w trakcie)
   if(!adPass) $("rename").hidden = true; }   // Zgłoś: na razie tylko admin (wersja testowa)
 
 function adRender(){
@@ -1729,6 +1735,10 @@ $("adLek").addEventListener("click", async e=>{
 function applyMe(){
   const m=me();
   $("meBar").hidden=!m; $("meName").textContent=m;
+  try{ const i=OSOBY.findIndex(o=>o.imie===m), o=OSOBY[i], u=o?photoUrl(o.zdjecie):"", col=COLORS[Math.max(i,0)%COLORS.length];
+    $("meAv").innerHTML = u ? `<img class="av" src="${esc(u)}" alt="">` : (m ? `<div class="av" style="background:${col}">${esc(initials(m))}</div>` : "");
+    const im=$("meAv").querySelector("img"); if(im) im.onerror=()=>{ $("meAv").innerHTML=`<div class="av" style="background:${col}">${esc(initials(m))}</div>`; };
+  }catch(e){}
   $("ktoWho").hidden=!!m; $("locWho").hidden=!!m;
   if(m){ st.kto=m; locKto=m; }
   if(!m && OSOBY.length) { $("whoCancel").hidden=true; $("whoBox").hidden=false; }
