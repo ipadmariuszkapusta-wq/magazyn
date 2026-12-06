@@ -298,8 +298,7 @@
         <div class="adphoto">
           <div class="av big" id="adPrev">📷</div>
           <div style="display:flex;flex-direction:column;gap:6px">
-            <label class="sm filebtn">📷 Zrób zdjęcie<input type="file" id="adFile" accept="image/*" capture="user" hidden></label>
-            <label class="sm filebtn">🖼 Z galerii<input type="file" id="adFileGal" accept="image/*" hidden></label>
+            <label class="sm filebtn">📷 Dodaj zdjęcie<input type="file" id="adFile" accept="image/*" hidden></label>
           </div>
         </div>
         <div class="hint">Zdjęcie przy osobie, która już jest na liście: dotknij jej kółka.</div>
@@ -314,8 +313,7 @@
         <div class="adphoto">
           <div class="av big" id="adLekPrev">📷</div>
           <div style="display:flex;flex-direction:column;gap:6px">
-            <label class="sm filebtn">📷 Zrób zdjęcie<input type="file" id="adLekCam" accept="image/*" capture="environment" hidden></label>
-            <label class="sm filebtn">🖼 Z galerii<input type="file" id="adLekGal" accept="image/*" hidden></label>
+            <label class="sm filebtn">📷 Dodaj zdjęcie<input type="file" id="adLekCam" accept="image/*" hidden></label>
           </div>
         </div>
         <div class="hint">Zdjęcie przy lekarzu, który już jest na liście: dotknij jego kółka.</div>
@@ -358,8 +356,8 @@
       <div class="adsec" data-adtab="foto">
         <h3>📷 Wydaj ze zdjęcia (tylko admin)</h3>
         <div class="hint">Połóż produkty obok siebie, nazwami do góry, i zrób zdjęcie. Claude rozpozna je w bazie – sprawdź każdy wiersz, popraw, co trzeba, i wydaj. Pracownicy dalej skanują kody.</div>
-        <div class="row" style="gap:8px;margin-top:8px"><label class="big ok filebtn" style="flex:1;text-align:center;margin:0">📷 Zrób zdjęcie<input type="file" id="afFile" accept="image/*" capture="environment" hidden></label><label class="big filebtn" style="flex:1;text-align:center;margin:0">🖼 Z galerii<input type="file" id="afGal" accept="image/*" multiple hidden></label></div>
-        <div class="hint">Zdjęcie z grupy (WhatsApp itp.): zapisz je w telefonie i wybierz „Z galerii”.</div>
+        <div class="row" style="gap:8px;margin-top:8px"><label class="big ok filebtn" style="flex:1;text-align:center;margin:0">📷 Dodaj zdjęcie<input type="file" id="afFile" accept="image/*" multiple hidden></label></div>
+        <div class="hint">Zdjęcie z grupy (WhatsApp itp.): zapisz je w telefonie i wybierz je po „Dodaj zdjęcie” (można kilka naraz).</div>
         <div id="afFotki" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
         <button class="big" id="afGo" disabled>🔍 Rozpoznaj</button>
         <div class="hint" id="afInfo" style="margin-top:6px"></div>
@@ -499,7 +497,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796574231";
+const APP_VERSION = "1796574328";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 // Przeładuj tylko na NOWSZĄ wersję (serwery GitHub przez chwilę potrafią oddawać starszy version.txt) i z adresem ?v=…,
 // żeby telefon nie wziął starej strony z pamięci podręcznej.
@@ -977,7 +975,6 @@ async function afLoad(e){
   }
 }
 $("afFile").addEventListener("change", afLoad);
-$("afGal").addEventListener("change", afLoad);
 $("afFotki").addEventListener("click",e=>{ const b=e.target.closest("button[data-d]"); if(!b) return; AF.fotki.splice(+b.dataset.d,1); afDraw(); });
 $("afGo").onclick = async ()=>{
   if(!API){ say("Brak połączenia z arkuszem.", "err"); return; }
@@ -1480,7 +1477,7 @@ $("adOut").onclick=()=>{ adPass=""; try{ sessionStorage.removeItem("vm_ad"); }ca
 async function osFotoPlik(f){ const bmp=await createImageBitmap(f); const S=160, m=Math.min(bmp.width,bmp.height);
   const cv=document.createElement("canvas"); cv.width=cv.height=S; cv.getContext("2d").drawImage(bmp,(bmp.width-m)/2,(bmp.height-m)/2,m,m,0,0,S,S);
   return cv.toDataURL("image/jpeg",0.7); }
-for(const id of ["adFile","adFileGal"]) $(id).addEventListener("change", async e=>{
+for(const id of ["adFile"]) $(id).addEventListener("change", async e=>{
   const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f) return;
   try{ adPhoto=await osFotoPlik(f); $("adPrev").outerHTML=`<img class="av big" id="adPrev" src="${adPhoto}" alt="">`; }catch(err){ say("Nie udało się wczytać zdjęcia.", "err"); }
 });
@@ -1703,7 +1700,7 @@ function adDrawLek(){
   lekFotoLoad();
   $("adLek").innerHTML = LEKARZE.length ? LEKARZE.map(l=>`<li><span data-lf="${esc(l)}" style="cursor:pointer" title="Dodaj / zmień zdjęcie">${lekAv(l)}</span><span class="grow">${esc(l)}</span><button class="x" data-dl="${esc(l)}" title="Usuń">✕</button></li>`).join("") : '<li class="hint">Brak lekarzy.</li>';
 }
-for(const id of ["adLekCam","adLekGal"]) $(id).addEventListener("change", async e=>{
+for(const id of ["adLekCam"]) $(id).addEventListener("change", async e=>{
   const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f) return;
   try{ adLekFoto=await lekFotoPlik(f); $("adLekPrev").outerHTML=`<img class="av big" id="adLekPrev" src="${adLekFoto}" alt="">`; }catch(err){ say("Nie udało się wczytać zdjęcia.", "err"); }
 });
