@@ -123,6 +123,9 @@
   #arStat{position:absolute;left:6px;top:6px;background:#000a;color:#fff;font:12px/1.3 ui-monospace,monospace;padding:3px 6px;border-radius:6px;pointer-events:none}
   #arSheet{margin-top:8px;padding:10px;border:2px solid var(--line);border-radius:12px;background:#fff}
   #arSheet img{max-width:120px;max-height:120px;border-radius:8px;float:right;margin-left:8px}
+  .zglnow{margin:4px 0;font-size:15px}
+  .zglnow b{font-size:17px}
+  .zglsel{width:100%;font-size:16px;padding:10px;border:2px solid var(--line);border-radius:12px;background:#fff;margin-top:6px}
   .adsec{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
   .adsec h3{margin:0 0 8px;font-size:16px}
   .adsec input:not([type=checkbox]){width:100%;padding:12px;font-size:16px;border:1px solid var(--line);border-radius:10px;margin-top:6px}
@@ -411,20 +414,21 @@
     <div class="hint" id="przQ" style="margin-top:6px"></div>
   </div>
   <div id="zglPanel" hidden>
-    <div class="tl">1. Kto zgłasza</div>
-    <div class="chips" id="zglKto"></div>
-    <div class="tl">2. Gdzie – wybierz albo zeskanuj kod QR pomieszczenia / urządzenia</div>
-    <div class="chips" id="zglPom"></div>
+    <div class="tl">1. Czego dotyczy</div>
+    <div class="chips" id="zglRodz"><button data-r="sprzęt">🔧 Sprzęt</button><button data-r="obiekt">🏠 Pomieszczenie</button><button data-r="organizacja">🗂️ Organizacja</button></div>
+    <div class="tl" id="zglGdzieT">2. Zeskanuj kod QR urządzenia</div>
+    <div id="zglNow" class="zglnow"></div>
     <div id="zglCamSlot"></div>
-    <div class="tl">3. Które urządzenie (jeśli dotyczy)</div>
-    <div class="srow"><input id="zglSpQ" placeholder="Szukaj: nazwa albo ostatnie cyfry nr seryjnego" autocomplete="off"></div>
-    <ul class="res" id="zglSpRes"></ul>
-    <div id="zglSpNow" class="hint"></div>
-    <div class="tl">4. Czego dotyczy</div>
-    <div class="chips" id="zglRodz"><button data-r="sprzęt">🔧 Sprzęt</button><button data-r="obiekt">🏠 Obiekt / pomieszczenie</button><button data-r="organizacja">🗂️ Organizacja</button></div>
-    <div class="chips" id="zglPil"><button data-p="normalne">Może poczekać</button><button data-p="pilne – nie działa">⚠️ Pilne – nie działa</button></div>
-    <div class="tl">5. Co jest nie tak</div>
-    <textarea id="zglOpis" rows="3" placeholder="Np. unit w G2 – nie działa ssak, turbina piszczy, cieknie kran"></textarea>
+    <div id="zglSpBox">
+      <details id="zglSpDet"><summary class="hint">Nie ma kodu na urządzeniu? Wyszukaj</summary>
+        <div class="srow"><input id="zglSpQ" placeholder="Nazwa albo ostatnie cyfry nr seryjnego" autocomplete="off"></div>
+        <ul class="res" id="zglSpRes"></ul>
+      </details>
+    </div>
+    <div id="zglPomBox"><select id="zglPomSel" class="zglsel"></select></div>
+    <div class="chips" id="zglPil" style="margin-top:10px"><button data-p="normalne">Może poczekać</button><button data-p="pilne – nie działa">⚠️ Pilne – nie działa</button></div>
+    <div class="tl">3. Co jest nie tak</div>
+    <textarea id="zglOpis" rows="3" style="width:100%;font-size:16px;padding:10px;border:2px solid var(--line);border-radius:12px;font-family:inherit" placeholder="Np. unit w G2 – nie działa ssak, turbina piszczy, cieknie kran"></textarea>
     <label class="sm filebtn" style="display:block;text-align:center;margin-top:8px">📷 Dodaj zdjęcie (max 3)<input type="file" id="zglFile" accept="image/*" capture="environment" hidden></label>
     <div id="zglFotki" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
     <button class="big ok" id="zglSend" style="margin-top:10px">📨 Wyślij zgłoszenie</button>
@@ -486,7 +490,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796572895";
+const APP_VERSION = "1796573010";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 async function checkUpdate(){ try{ const v=(await fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.text())).trim(); if(v && v!==APP_VERSION && !st.co && !batch.length) location.reload(); }catch(e){} }
 setInterval(checkUpdate, 120000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpdate(); });
@@ -1156,36 +1160,41 @@ let ZGL = {kto: LS.get("vm_me",""), pom:"", sp:"", rodzaj:"sprzęt", pil:"normal
 const zglPomL = () => (SPRZ.pom && SPRZ.pom[LOKAL]) || [];
 const zglSpL = () => (SPRZ.sp && SPRZ.sp[LOKAL]) || [];
 function zglDraw(){
-  $("zglKto").innerHTML = OSOBY.map(o=>`<button data-k="${esc(o.imie)}" class="${o.imie===ZGL.kto?'on':''}">${esc(o.imie)}</button>`).join("") || '<span class="hint">Brak osób</span>';
-  $("zglPom").innerHTML = zglPomL().map(p=>`<button data-p="${esc(p.k)}" class="${p.k===ZGL.pom?'on':''}">${esc(p.n)}</button>`).join("") || '<span class="hint">Lista pomieszczeń wczyta się po połączeniu z internetem.</span>';
+  const R=ZGL.rodzaj, P=zglPomL(), pom=P.find(x=>x.k===ZGL.pom);
+  $("zglGdzieT").textContent = R==="sprzęt" ? "2. Zeskanuj kod QR urządzenia" : R==="obiekt" ? "2. Zeskanuj kod QR pomieszczenia (albo wybierz niżej)" : "2. Gdzie (opcjonalnie)";
+  $("zglSpBox").hidden = R!=="sprzęt";
+  $("zglPomBox").hidden = R==="sprzęt";
+  $("zglPomSel").innerHTML = `<option value="">${R==="obiekt"?"— wybierz pomieszczenie —":"— dowolne / cała klinika —"}</option>`+P.map(p=>`<option value="${esc(p.k)}"${p.k===ZGL.pom?" selected":""}>${esc(p.n)}</option>`).join("");
+  const spW = zglSpL().find(x=>x.id===ZGL.sp);
+  $("zglNow").innerHTML = R==="sprzęt" ? (spW ? `🔧 <b>${esc(spW.n)}</b>${spW.sn?" · SN "+esc(spW.sn):""}${pom?" · "+esc(pom.n):""} <a href="#" id="zglX">zmień</a>` : '<span class="hint">Najedź aparatem na naklejkę QR na urządzeniu.</span>')
+    : R==="obiekt" ? (pom ? `🏠 <b>${esc(pom.n)}</b>` : "") : "";
+  const zx=$("zglX"); if(zx) zx.onclick=e=>{ e.preventDefault(); ZGL.sp=""; zglDraw(); };
+  const camChce = R!=="organizacja" && !(R==="sprzęt" && ZGL.sp) && !(R==="obiekt" && ZGL.pom);
+  if(ZGL._cam!==camChce){ ZGL._cam=camChce; try{ camVis(); }catch(e){} }
   for(const b of document.querySelectorAll("#zglRodz button")) b.classList.toggle("on", b.dataset.r===ZGL.rodzaj);
   for(const b of document.querySelectorAll("#zglPil button")) b.classList.toggle("on", b.dataset.p===ZGL.pil);
-  const sp = zglSpL().find(x=>x.id===ZGL.sp);
-  $("zglSpNow").innerHTML = sp ? `Wybrane: <b>${esc(sp.n)}</b>${sp.sn?" · SN "+esc(sp.sn):""} · <a href="#" id="zglSpX">usuń</a>` : "Nie wybrano urządzenia (zgłoszenie dotyczy całego pomieszczenia).";
-  const x=$("zglSpX"); if(x) x.onclick=e=>{ e.preventDefault(); ZGL.sp=""; zglDraw(); };
   zglSpSearch();
   $("zglFotki").innerHTML = ZGL.foto.map((f,i)=>`<span style="position:relative"><img src="${f}" style="height:70px;border-radius:6px"><button data-fd="${i}" style="position:absolute;top:-6px;right:-6px;border-radius:50%;border:0;background:#dc2626;color:#fff;width:22px;height:22px">×</button></span>`).join("");
 }
 function zglSpSearch(){
   const q=$("zglSpQ").value.trim().toLowerCase();
   let L=zglSpL();
-  if(q) L=L.filter(x=>(x.n+" "+x.sn+" "+x.id).toLowerCase().includes(q));
-  else if(ZGL.pom) L=L.filter(x=>x.p===ZGL.pom); else L=[];
+  if(q) L=L.filter(x=>(x.n+" "+x.sn+" "+x.id).toLowerCase().includes(q)); else L=[];
   $("zglSpRes").innerHTML = L.slice(0,12).map(x=>`<li class="pick" data-sp="${esc(x.id)}"><b>${esc(x.n)}</b><span class="hint">${x.sn?"SN "+esc(x.sn)+" · ":""}${esc(x.id)}</span></li>`).join("") || (q?'<li class="hint">Nic nie znaleziono – opisz urządzenie w treści zgłoszenia.</li>':'');
 }
 function zglScan(code){
   let m=code.match(/^VM:POM:(\d{3}):(.+)$/i);
-  if(m){ switchLokal(m[1]); ZGL.pom=m[2].toUpperCase(); zglDraw(); const p=zglPomL().find(x=>x.k===ZGL.pom); say("📍 "+(p?p.n:ZGL.pom)+" – teraz opisz problem.", "ok"); feedback(true); return; }
+  if(m){ switchLokal(m[1]); ZGL.pom=m[2].toUpperCase(); if(ZGL.rodzaj==="sprzęt" && !ZGL.sp) ZGL.rodzaj="obiekt"; zglDraw(); const p=zglPomL().find(x=>x.k===ZGL.pom); say("🏠 "+(p?p.n:ZGL.pom)+" – teraz opisz problem.", "ok"); feedback(true); return; }
   m=code.match(/^VM:SPR:(.+)$/i);
   if(m){ const sp=zglSpL().find(x=>x.id.toUpperCase()===m[1].toUpperCase()); if(sp){ ZGL.sp=sp.id; if(sp.p) ZGL.pom=sp.p; ZGL.rodzaj="sprzęt"; zglDraw(); say("🔧 "+sp.n+" – teraz opisz problem.", "ok"); feedback(true); return; } }
-  say("To nie jest kod pomieszczenia ani urządzenia. Wybierz z listy powyżej.", "err"); feedback(false);
+  say("To nie jest kod pomieszczenia ani urządzenia.", "err"); feedback(false);
 }
-$("zglKto").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; ZGL.kto=b.dataset.k; zglDraw(); };
-$("zglPom").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; ZGL.pom = ZGL.pom===b.dataset.p ? "" : b.dataset.p; zglDraw(); };
-$("zglRodz").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; ZGL.rodzaj=b.dataset.r; zglDraw(); };
+$("zglPomSel").onchange=()=>{ ZGL.pom=$("zglPomSel").value; zglDraw(); };
+$("zglRodz").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; if(ZGL.rodzaj!==b.dataset.r){ ZGL.rodzaj=b.dataset.r; ZGL.sp=""; if(b.dataset.r!=="organizacja") ZGL.pom=""; } zglDraw();
+  say(ZGL.rodzaj==="sprzęt" ? "Zeskanuj kod QR na urządzeniu." : ZGL.rodzaj==="obiekt" ? "Zeskanuj kod QR pomieszczenia albo wybierz je z listy." : "Opisz, czego dotyczy zgłoszenie."); };
 $("zglPil").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; ZGL.pil=b.dataset.p; zglDraw(); };
 $("zglSpQ").addEventListener("input", zglSpSearch);
-$("zglSpRes").onclick=e=>{ const li=e.target.closest("[data-sp]"); if(!li) return; const sp=zglSpL().find(x=>x.id===li.dataset.sp); ZGL.sp=sp.id; if(sp.p && !ZGL.pom) ZGL.pom=sp.p; ZGL.rodzaj="sprzęt"; $("zglSpQ").value=""; zglDraw(); };
+$("zglSpRes").onclick=e=>{ const li=e.target.closest("[data-sp]"); if(!li) return; const sp=zglSpL().find(x=>x.id===li.dataset.sp); ZGL.sp=sp.id; if(sp.p) ZGL.pom=sp.p; ZGL.rodzaj="sprzęt"; $("zglSpQ").value=""; $("zglSpDet").open=false; zglDraw(); };
 $("zglFotki").onclick=e=>{ const b=e.target.closest("[data-fd]"); if(!b) return; ZGL.foto.splice(+b.dataset.fd,1); zglDraw(); };
 $("zglFile").addEventListener("change", async e=>{
   const f=e.target.files[0]; e.target.value=""; if(!f) return;
@@ -1199,8 +1208,10 @@ $("zglFile").addEventListener("change", async e=>{
   }catch(err){ say("Nie udało się wczytać zdjęcia.", "err"); }
 });
 $("zglSend").onclick=async ()=>{
-  if(!ZGL.kto){ say("Wybierz, kto zgłasza.", "err"); return; }
-  if(!ZGL.pom && !ZGL.sp){ say("Wybierz pomieszczenie albo urządzenie.", "err"); return; }
+  ZGL.kto = me() || ZGL.kto;   // zgłasza osoba wybrana na górze aplikacji
+  if(!ZGL.kto){ $("whoBox").hidden=false; say("Najpierw wybierz siebie (kto korzysta z tego telefonu).", "err"); return; }
+  if(ZGL.rodzaj==="sprzęt" && !ZGL.sp){ say("Zeskanuj kod QR urządzenia (albo wyszukaj je pod aparatem).", "err"); feedback(false); return; }
+  if(ZGL.rodzaj==="obiekt" && !ZGL.pom){ say("Zeskanuj kod pomieszczenia albo wybierz je z listy.", "err"); feedback(false); return; }
   const opis=$("zglOpis").value.trim(); if(!opis && !ZGL.foto.length){ say("Opisz problem albo dodaj zdjęcie.", "err"); return; }
   const body={typ:"zgloszenie", id:"ZG-"+Date.now().toString(36).toUpperCase(), t:new Date().toISOString(), lokal:LOKAL, kto:ZGL.kto, pom:ZGL.pom, sprzet:ZGL.sp, rodzaj:ZGL.rodzaj, pilnosc:ZGL.pil, opis, zdjecia:ZGL.foto};
   $("zglSend").disabled=true; say("Wysyłam zgłoszenie…");
@@ -1976,7 +1987,8 @@ function skanPauzaPokaz(txt){
 }
 function camUnlock(){ if(camLock){ lastTime=Date.now(); camLockSet(false); } }
 $("camLockBtn").onclick = ()=>{ camUnlock(); if(mode==="ekran" && st.co){ st=empty(); undo=[]; render(); } say(mode==="ekran" ? "Zeskanuj kod kreskowy towaru." : "Zeskanuj kod."); };
-function noCam(){ return mode==="zamow" || mode==="przyj" || mode==="szukaj" || (mode==="admin" && (!isAdmin() || !["map","prod","stan"].includes(adTab))); }
+function zglCamOff(){ try{ return ZGL._cam===false; }catch(e){ return false; } }
+function noCam(){ return mode==="zamow" || mode==="przyj" || mode==="szukaj" || (mode==="zglos" && zglCamOff()) || (mode==="admin" && (!isAdmin() || !["map","prod","stan"].includes(adTab))); }
 function camVis(){
   // w Szukaj aparat jest pod wyszukiwarką, w pozostałych zakładkach na górze
   // w panelu admina: zakładki na górze, aparat pod nimi
