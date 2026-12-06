@@ -205,7 +205,7 @@
 <body>
 <div class="wrap">
   <h1>Magazyn – wydawanie <span class="dot" id="net">…</span></h1>
-  <div class="modes"><button id="m-ekran">📦 Wydaj</button><button id="m-miejsca" hidden>📍 Miejsca</button><button id="m-szukaj">🔍 Szukaj</button><button id="m-zamow">🛒 Zamów</button><button id="m-przyj">📥 Przyjmij</button><button id="m-zglos">🛠️ Zgłoś</button><button id="m-admin">🎛️ Admin</button></div>
+  <div class="modes"><button id="m-ekran">📦 Wydaj</button><button id="m-miejsca" hidden>📍 Miejsca</button><button id="m-szukaj">🔍 Szukaj</button><button id="m-zamow">🛒 Zamów</button><button id="m-przyj">📥 Przyjmij</button><button id="m-zglos" hidden>🛠️ Zgłoś</button><button id="m-admin">🎛️ Admin</button></div>
   <div class="mebar" id="meBar" hidden>👤 <b id="meName"></b><select id="lokSel" title="Lokal"></select><a href="#" id="meChange">zmień osobę</a></div>
   <div id="whoBox" hidden>
     <h2>Kto korzysta z tego telefonu?</h2>
@@ -414,20 +414,17 @@
     <div class="hint" id="przQ" style="margin-top:6px"></div>
   </div>
   <div id="zglPanel" hidden>
-    <div class="tl">1. Czego dotyczy</div>
-    <div class="chips" id="zglRodz"><button data-r="sprzęt">🔧 Sprzęt</button><button data-r="obiekt">🏠 Pomieszczenie</button><button data-r="organizacja">🗂️ Organizacja</button></div>
-    <div class="tl" id="zglGdzieT">2. Zeskanuj kod QR urządzenia</div>
+    <div class="tl" id="zglGdzieT">1. Zeskanuj kod QR urządzenia albo pomieszczenia</div>
+    <div class="hint">Inna sprawa (nie dotyczy sprzętu ani pomieszczenia)? Zeskanuj kod „Zgłoś – inna sprawa” na recepcji.</div>
     <div id="zglNow" class="zglnow"></div>
     <div id="zglCamSlot"></div>
-    <div id="zglSpBox">
-      <details id="zglSpDet"><summary class="hint">Nie ma kodu na urządzeniu? Wyszukaj</summary>
-        <div class="srow"><input id="zglSpQ" placeholder="Nazwa albo ostatnie cyfry nr seryjnego" autocomplete="off"></div>
-        <ul class="res" id="zglSpRes"></ul>
-      </details>
-    </div>
-    <div id="zglPomBox"><select id="zglPomSel" class="zglsel"></select></div>
+    <details id="zglSpDet"><summary class="hint">Nie ma kodu? Wybierz ręcznie</summary>
+      <select id="zglPomSel" class="zglsel"></select>
+      <div class="srow" style="margin-top:6px"><input id="zglSpQ" placeholder="…albo szukaj urządzenia: nazwa / końcówka nr seryjnego" autocomplete="off"></div>
+      <ul class="res" id="zglSpRes"></ul>
+    </details>
     <div class="chips" id="zglPil" style="margin-top:10px"><button data-p="normalne">Może poczekać</button><button data-p="pilne – nie działa">⚠️ Pilne – nie działa</button></div>
-    <div class="tl">3. Co jest nie tak</div>
+    <div class="tl">2. Co jest nie tak</div>
     <textarea id="zglOpis" rows="3" style="width:100%;font-size:16px;padding:10px;border:2px solid var(--line);border-radius:12px;font-family:inherit" placeholder="Np. unit w G2 – nie działa ssak, turbina piszczy, cieknie kran"></textarea>
     <label class="sm filebtn" style="display:block;text-align:center;margin-top:8px">📷 Dodaj zdjęcie (max 3)<input type="file" id="zglFile" accept="image/*" capture="environment" hidden></label>
     <div id="zglFotki" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
@@ -490,7 +487,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796573092";
+const APP_VERSION = "1796573203";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 // Przeładuj tylko na NOWSZĄ wersję (serwery GitHub przez chwilę potrafią oddawać starszy version.txt) i z adresem ?v=…,
 // żeby telefon nie wziął starej strony z pamięci podręcznej.
@@ -1159,23 +1156,19 @@ $("arFile").addEventListener("change", async e=>{
 });
 
 let SPRZ = LS.get("vm_sprzet", {pom:{}, sp:{}});
-let ZGL = {kto: LS.get("vm_me",""), pom:"", sp:"", rodzaj:"sprzęt", pil:"normalne", foto:[]};
+let ZGL = {kto: LS.get("vm_me",""), pom:"", sp:"", rodzaj:"", pil:"normalne", foto:[]};
 const zglPomL = () => (SPRZ.pom && SPRZ.pom[LOKAL]) || [];
 const zglSpL = () => (SPRZ.sp && SPRZ.sp[LOKAL]) || [];
 function zglDraw(){
-  const R=ZGL.rodzaj, P=zglPomL(), pom=P.find(x=>x.k===ZGL.pom);
-  $("zglGdzieT").textContent = R==="sprzęt" ? "2. Zeskanuj kod QR urządzenia" : R==="obiekt" ? "2. Zeskanuj kod QR pomieszczenia (albo wybierz niżej)" : "2. Gdzie (opcjonalnie)";
-  $("zglSpBox").hidden = R!=="sprzęt";
-  $("zglPomBox").hidden = R==="sprzęt";
-  $("zglPomSel").innerHTML = `<option value="">${R==="obiekt"?"— wybierz pomieszczenie —":"— dowolne / cała klinika —"}</option>`+P.map(p=>`<option value="${esc(p.k)}"${p.k===ZGL.pom?" selected":""}>${esc(p.n)}</option>`).join("");
-  const spW = zglSpL().find(x=>x.id===ZGL.sp);
-  $("zglNow").innerHTML = R==="sprzęt" ? (spW ? `🔧 <b>${esc(spW.n)}</b>${spW.sn?" · SN "+esc(spW.sn):""}${pom?" · "+esc(pom.n):""} <a href="#" id="zglX">zmień</a>` : '<span class="hint">Najedź aparatem na naklejkę QR na urządzeniu.</span>')
-    : R==="obiekt" ? (pom ? `🏠 <b>${esc(pom.n)}</b>` : "") : "";
-  const zx=$("zglX"); if(zx) zx.onclick=e=>{ e.preventDefault(); ZGL.sp=""; zglDraw(); };
-  const camChce = R!=="organizacja" && !(R==="sprzęt" && ZGL.sp) && !(R==="obiekt" && ZGL.pom);
+  const P=zglPomL(), pom=P.find(x=>x.k===ZGL.pom), spW=zglSpL().find(x=>x.id===ZGL.sp), wybrane = !!(ZGL.sp || ZGL.pom || ZGL.rodzaj==="organizacja");
+  $("zglPomSel").innerHTML = `<option value="">— wybierz pomieszczenie —</option>`+P.map(p=>`<option value="${esc(p.k)}"${p.k===ZGL.pom&&!ZGL.sp?" selected":""}>${esc(p.n)}</option>`).join("")+`<option value="__INNE__"${ZGL.rodzaj==="organizacja"?" selected":""}>🗂️ Inna sprawa (organizacja)</option>`;
+  $("zglNow").innerHTML = !wybrane ? "" : (ZGL.sp && spW ? `🔧 <b>${esc(spW.n)}</b>${spW.sn?" · SN "+esc(spW.sn):""}${pom?" · "+esc(pom.n):""}` : ZGL.rodzaj==="organizacja" ? `🗂️ <b>Inna sprawa</b> (organizacja)` : `🏠 <b>${esc(pom?pom.n:ZGL.pom)}</b>`) + ` <a href="#" id="zglX">zmień</a>`;
+  const zx=$("zglX"); if(zx) zx.onclick=e=>{ e.preventDefault(); ZGL.sp=""; ZGL.pom=""; ZGL.rodzaj=""; zglDraw(); say("Zeskanuj kod QR urządzenia albo pomieszczenia."); };
+  $("zglGdzieT").textContent = wybrane ? "1. Dotyczy" : "1. Zeskanuj kod QR urządzenia albo pomieszczenia";
+  $("zglSpDet").hidden = wybrane;
+  const camChce = !wybrane;
   if(ZGL._cam!==camChce){ ZGL._cam=camChce; try{ camVis(); }catch(e){} }
-  for(const b of document.querySelectorAll("#zglRodz button")) b.classList.toggle("on", b.dataset.r===ZGL.rodzaj);
-  for(const b of document.querySelectorAll("#zglPil button")) b.classList.toggle("on", b.dataset.p===ZGL.pil);
+    for(const b of document.querySelectorAll("#zglPil button")) b.classList.toggle("on", b.dataset.p===ZGL.pil);
   zglSpSearch();
   $("zglFotki").innerHTML = ZGL.foto.map((f,i)=>`<span style="position:relative"><img src="${f}" style="height:70px;border-radius:6px"><button data-fd="${i}" style="position:absolute;top:-6px;right:-6px;border-radius:50%;border:0;background:#dc2626;color:#fff;width:22px;height:22px">×</button></span>`).join("");
 }
@@ -1187,14 +1180,14 @@ function zglSpSearch(){
 }
 function zglScan(code){
   let m=code.match(/^VM:POM:(\d{3}):(.+)$/i);
-  if(m){ switchLokal(m[1]); ZGL.pom=m[2].toUpperCase(); if(ZGL.rodzaj==="sprzęt" && !ZGL.sp) ZGL.rodzaj="obiekt"; zglDraw(); const p=zglPomL().find(x=>x.k===ZGL.pom); say("🏠 "+(p?p.n:ZGL.pom)+" – teraz opisz problem.", "ok"); feedback(true); return; }
+  if(m){ switchLokal(m[1]); ZGL.pom=m[2].toUpperCase(); ZGL.sp=""; ZGL.rodzaj="obiekt"; zglDraw(); const p=zglPomL().find(x=>x.k===ZGL.pom); say("🏠 "+(p?p.n:ZGL.pom)+" – teraz opisz problem.", "ok"); feedback(true); return; }
+  m=code.match(/^VM:ZGL:(\d{3}):INNE$/i);
+  if(m){ switchLokal(m[1]); ZGL.pom=""; ZGL.sp=""; ZGL.rodzaj="organizacja"; zglDraw(); say("🗂️ Inna sprawa – opisz, o co chodzi.", "ok"); feedback(true); return; }
   m=code.match(/^VM:SPR:(.+)$/i);
   if(m){ const sp=zglSpL().find(x=>x.id.toUpperCase()===m[1].toUpperCase()); if(sp){ ZGL.sp=sp.id; if(sp.p) ZGL.pom=sp.p; ZGL.rodzaj="sprzęt"; zglDraw(); say("🔧 "+sp.n+" – teraz opisz problem.", "ok"); feedback(true); return; } }
-  say("To nie jest kod pomieszczenia ani urządzenia.", "err"); feedback(false);
+  say("To nie jest kod urządzenia, pomieszczenia ani „inna sprawa”.", "err"); feedback(false);
 }
-$("zglPomSel").onchange=()=>{ ZGL.pom=$("zglPomSel").value; zglDraw(); };
-$("zglRodz").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; if(ZGL.rodzaj!==b.dataset.r){ ZGL.rodzaj=b.dataset.r; ZGL.sp=""; if(b.dataset.r!=="organizacja") ZGL.pom=""; } zglDraw();
-  say(ZGL.rodzaj==="sprzęt" ? "Zeskanuj kod QR na urządzeniu." : ZGL.rodzaj==="obiekt" ? "Zeskanuj kod QR pomieszczenia albo wybierz je z listy." : "Opisz, czego dotyczy zgłoszenie."); };
+$("zglPomSel").onchange=()=>{ const v=$("zglPomSel").value; ZGL.sp=""; if(v==="__INNE__"){ ZGL.pom=""; ZGL.rodzaj="organizacja"; } else { ZGL.pom=v; ZGL.rodzaj=v?"obiekt":""; } zglDraw(); };
 $("zglPil").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; ZGL.pil=b.dataset.p; zglDraw(); };
 $("zglSpQ").addEventListener("input", zglSpSearch);
 $("zglSpRes").onclick=e=>{ const li=e.target.closest("[data-sp]"); if(!li) return; const sp=zglSpL().find(x=>x.id===li.dataset.sp); ZGL.sp=sp.id; if(sp.p) ZGL.pom=sp.p; ZGL.rodzaj="sprzęt"; $("zglSpQ").value=""; $("zglSpDet").open=false; zglDraw(); };
@@ -1213,15 +1206,14 @@ $("zglFile").addEventListener("change", async e=>{
 $("zglSend").onclick=async ()=>{
   ZGL.kto = me() || ZGL.kto;   // zgłasza osoba wybrana na górze aplikacji
   if(!ZGL.kto){ $("whoBox").hidden=false; say("Najpierw wybierz siebie (kto korzysta z tego telefonu).", "err"); return; }
-  if(ZGL.rodzaj==="sprzęt" && !ZGL.sp){ say("Zeskanuj kod QR urządzenia (albo wyszukaj je pod aparatem).", "err"); feedback(false); return; }
-  if(ZGL.rodzaj==="obiekt" && !ZGL.pom){ say("Zeskanuj kod pomieszczenia albo wybierz je z listy.", "err"); feedback(false); return; }
+  if(!ZGL.sp && !ZGL.pom && ZGL.rodzaj!=="organizacja"){ say("Zeskanuj kod QR urządzenia albo pomieszczenia (inna sprawa – kod na recepcji).", "err"); feedback(false); return; }
   const opis=$("zglOpis").value.trim(); if(!opis && !ZGL.foto.length){ say("Opisz problem albo dodaj zdjęcie.", "err"); return; }
   const body={typ:"zgloszenie", id:"ZG-"+Date.now().toString(36).toUpperCase(), t:new Date().toISOString(), lokal:LOKAL, kto:ZGL.kto, pom:ZGL.pom, sprzet:ZGL.sp, rodzaj:ZGL.rodzaj, pilnosc:ZGL.pil, opis, zdjecia:ZGL.foto};
   $("zglSend").disabled=true; say("Wysyłam zgłoszenie…");
   try{
     const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)}).then(r=>r.json());
     if(!r.ok) throw new Error("serwer");
-    ZGL.pom=""; ZGL.sp=""; ZGL.foto=[]; ZGL.pil="normalne"; ZGL.rodzaj="sprzęt"; $("zglOpis").value=""; zglDraw();
+    ZGL.pom=""; ZGL.sp=""; ZGL.foto=[]; ZGL.pil="normalne"; ZGL.rodzaj=""; $("zglOpis").value=""; zglDraw();
     say("✅ Zgłoszenie wysłane. Dziękujemy!", "ok"); feedback(true);
   }catch(err){ say("Nie udało się wysłać – sprawdź internet i spróbuj jeszcze raz (treść została).", "err"); feedback(false); }
   $("zglSend").disabled=false;
@@ -1444,7 +1436,7 @@ $("adStSave").onclick=async()=>{
   }catch(e){ say("Brak połączenia – paczka czeka na telefonie, spróbuj Zapisz za chwilę.", "err"); feedback(false); adStDraw(); }
 };
 adStDraw();
-function adVis(){ $("m-miejsca").hidden = !adPass; if(!adPass) $("rename").hidden = true; }
+function adVis(){ $("m-miejsca").hidden = !adPass; $("m-zglos").hidden = !adPass; if(!adPass) $("rename").hidden = true; }   // Zgłoś: na razie tylko admin (wersja testowa)
 
 function adRender(){
   adVis();
@@ -2015,7 +2007,7 @@ document.addEventListener("visibilitychange", ()=>{ if(document.hidden && camOn)
 
 // ---------- start ----------
 document.body.dataset.mode=mode;
-drawLokal(); askPerm(); arMount(); camVis(); if(mode==="zamow"){ zamDraw(); render(); } drawPeople(); drawLoc(); adVis(); adMapDraw(); adShowTab(adTab, true); if(mode==="admin"){ adRender(); say(adPass ? "Panel administratora." : "Wpisz hasło administratora."); } else if(mode==="szukaj") say("Wpisz nazwę albo powiedz 🎤 – pokażę, gdzie leży. Na dole: 🔮 Przeglądaj półkę."); if(mode==="miejsca" && !adPass) setMode("ekran");
+drawLokal(); askPerm(); arMount(); camVis(); if(mode==="zamow"){ zamDraw(); render(); } drawPeople(); drawLoc(); adVis(); adMapDraw(); adShowTab(adTab, true); if(mode==="admin"){ adRender(); say(adPass ? "Panel administratora." : "Wpisz hasło administratora."); } else if(mode==="szukaj") say("Wpisz nazwę albo powiedz 🎤 – pokażę, gdzie leży. Na dole: 🔮 Przeglądaj półkę."); if((mode==="miejsca" || mode==="zglos") && !adPass) setMode("ekran");
 rows = LS.get("vm_rows", []);
 render(); drawLog(); status(); flush(); pull();
 </script>
