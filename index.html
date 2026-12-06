@@ -356,11 +356,13 @@
       <div class="adsec" data-adtab="ar">
         <h3>🔮 AR – zdjęcie produktu zamiast kodu QR (test)</h3>
         <div class="hint">Najedź aparatem na nasze kody QR na pudełkach – w miejscu kodu pojawi się zdjęcie produktu. Dotknij produktu na ekranie, żeby dodać albo zmienić jego zdjęcie. Licznik w rogu pokazuje szybkość.</div>
-        <div class="row" style="gap:8px;margin:8px 0"><button class="big ok" id="arGo">▶ Start</button><button class="big" id="arStop" disabled>■ Stop</button></div>
+        <div id="arHostAd"><div id="arBox">
+        <div class="row" style="gap:8px;margin:8px 0"><button class="big ok" id="arGo">🔮 Przeglądaj półkę</button><button class="big" id="arStop" disabled>■ Stop</button></div>
         <div id="arWrap" hidden><video id="arVid" playsinline muted></video><canvas id="arCv"></canvas><div id="arStat"></div></div>
         <div id="arSheet" hidden></div>
         <input type="file" id="arFile" accept="image/*" capture="environment" hidden>
         <div class="hint" id="arInfo" style="margin-top:6px"></div>
+        </div></div>
       </div>
       <div class="adsec" data-adtab="wyd">
         <h3>🧾 Wydania</h3>
@@ -433,7 +435,10 @@
   <div id="searchPanel" hidden>
     <div class="srow"><input id="q" placeholder="Wpisz nazwę lub kod, np. igły" autocomplete="off"><button id="mic" title="Powiedz">🎤</button></div>
     <ul class="res" id="res"></ul>
-    <div id="searchCamSlot"><div class="tl" style="margin-top:14px">…albo zeskanuj kod kreskowy z opakowania produktu</div></div>
+    <div id="searchCamSlot"></div>
+    <div class="tl" style="margin-top:18px">🔮 Przeglądaj półkę</div>
+    <div class="hint">Włącz aparat i najedź na półkę – zamiast naszych kodów QR zobaczysz zdjęcia produktów. Dotknij produktu, żeby zobaczyć szczegóły albo go wydać.</div>
+    <div id="arHostSz"></div>
   </div>
 
   <div class="steps" id="steps">
@@ -483,7 +488,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796560199";
+const APP_VERSION = "1796572598";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 async function checkUpdate(){ try{ const v=(await fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.text())).trim(); if(v && v!==APP_VERSION && !st.co && !batch.length) location.reload(); }catch(e){} }
 setInterval(checkUpdate, 120000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpdate(); });
@@ -775,15 +780,17 @@ function renderTouch(){
   for(const b of document.querySelectorAll("#people button")) b.classList.toggle("on", b.dataset.kto===st.kto);
   $("confirmBtn").disabled = nextStep()!=="ok";
 }
+function arMount(){ try{ const host = mode==="szukaj" ? $("arHostSz") : $("arHostAd"); if($("arBox").parentNode!==host) host.appendChild($("arBox")); $("arStat").hidden = !isAdmin(); }catch(e){} }
 function setMode(m){
-  if(m!=="admin") try{ arStopF(); }catch(e){}
+  if(m!==mode) try{ arStopF(); }catch(e){}
   mode=m; LS.set("vm_mode", m); document.body.dataset.mode=m;
+  arMount();
   camUnlock();
   camVis();
   if(m==="ekran" && st.co && !st.ile) st.ile="1";
   render();
   if(m==="miejsca"){ drawLoc(); say(locPrompt()); }
-  else if(m==="szukaj"){ say("Wpisz nazwę, powiedz 🎤 albo zeskanuj kod z opakowania – pokażę, gdzie leży."); doSearch(); }
+  else if(m==="szukaj"){ say("Wpisz nazwę albo powiedz 🎤 – pokażę, gdzie leży. Na dole: 🔮 Przeglądaj półkę."); doSearch(); }
   else if(m==="zamow"){ zamDraw(); say("Dodaj produkty (wpisz albo powiedz 🎤) i wyślij zamówienie. Lekarza wybierz tylko, jeśli zamówienie jest dla niego."); }
   else if(m==="przyj"){ przDraw(); say("Zrób zdjęcie dokumentu dostawy i kliknij „Przyszło – wyślij”."); }
   else if(m==="zglos"){ zglDraw(); say("Zgłoś usterkę: kto, gdzie (albo zeskanuj kod QR), co jest nie tak, zdjęcie."); }
@@ -1010,8 +1017,8 @@ $("adPUwAdd").onclick = async ()=>{
 let AR = {on:false, stream:null, seen:{}, imgs:{}, fotki:LS.get("vm_arFotki",{}), timer:0, cv:null, sm:null, frames:0, ms:0, t0:0, sel:"", kodFoto:""};
 const arUrl = id => "https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w400";
 async function arLoadList(){
-  try{ const j=await adPost({typ:"zdjecia_lista"}); if(j.ok){ AR.fotki=j.zdjecia||{}; LS.set("vm_arFotki", AR.fotki); Object.keys(AR.fotki).forEach(arImg); }   // zdjęcia pobierane od razu, nie przy pierwszym kodzie
-    $("arInfo").textContent = "Produkty ze zdjęciem: "+Object.keys(AR.fotki).length+" z "+Object.keys(NAMES).length+".";
+  try{ const j=await (await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({typ:"zdjecia_lista"})})).json(); if(j.ok){ AR.fotki=j.zdjecia||{}; LS.set("vm_arFotki", AR.fotki); Object.keys(AR.fotki).forEach(arImg); }   // zdjęcia pobierane od razu, nie przy pierwszym kodzie
+    $("arInfo").textContent = isAdmin() ? "Produkty ze zdjęciem: "+Object.keys(AR.fotki).length+" z "+Object.keys(NAMES).length+"." : "";
   }catch(e){ $("arInfo").textContent = "Nie udało się pobrać listy zdjęć (offline?)."; }
 }
 function arImg(kod){
@@ -1123,8 +1130,9 @@ function arSheet(kod){
   AR.sel=kod; const id=AR.fotki[kod];
   $("arSheet").hidden=false;
   $("arSheet").innerHTML = `${id?`<img src="${arUrl(id)}" alt="">`:""}<b>${esc(NAMES[kod]||kod)}</b><br><span class="hint">${esc(kod)}${MIEJSCA[kod]?" · 📍 "+esc(MIEJSCA[kod]):""}</span>${kUw(kod)}
-    <div style="clear:both"></div><button class="big ok" id="arFoto" style="margin-top:8px">📷 ${id?"Zmień zdjęcie":"Dodaj zdjęcie"}</button>`;
-  $("arFoto").onclick = ()=>$("arFile").click();
+    <div style="clear:both"></div><button class="big ok" id="arWyd" style="margin-top:8px">📦 Wydaj ten produkt</button>${isAdmin()?`<button class="big" id="arFoto" style="margin-top:6px">📷 ${id?"Zmień zdjęcie":"Dodaj zdjęcie"}</button>`:""}`;
+  if($("arFoto")) $("arFoto").onclick = ()=>$("arFile").click();
+  $("arWyd").onclick = ()=>{ arStopF(); $("arSheet").hidden=true; st=empty(); undo=[]; st.co=kod; st.jedn=jednDom(kod); st.ile="1"; setMode("ekran"); render("co"); window.scrollTo({top:0,behavior:"smooth"}); say("✓ "+(NAMES[kod]||kod)+" — "+P(nextStep()), "ok"); buzz(true); };
 }
 $("arFile").addEventListener("change", async e=>{
   const f=e.target.files[0]; e.target.value=""; if(!f || !AR.sel) return;
@@ -1294,7 +1302,7 @@ function adShowTab(t, quiet){
   if(quiet) return;
   if(t!=="ar") try{ arStopF(); }catch(e){}
   if(t==="foto"){ afDraw(); say("Zrób zdjęcie produktów i kliknij Rozpoznaj."); return; }
-  if(t==="ar"){ arLoadList(); say("Kliknij ▶ Start i najedź na kody QR na pudełkach."); return; }
+  if(t==="ar"){ arMount(); arLoadList(); say("Kliknij 🔮 Przeglądaj półkę i najedź na kody QR na pudełkach."); return; }
   if(t==="map") say(adMap ? "Zeskanuj naszą etykietę z wieczka albo wyszukaj produkt." : "Zeskanuj kod z opakowania producenta.");
   else if(t==="prod") say("Zeskanuj albo wpisz kod produktu, podaj nazwę i zapisz.");
   else if(t==="stan"){ adStDraw(); say("Zeskanuj produkt i wpisz, ile go jest."); }
@@ -1969,7 +1977,7 @@ function skanPauzaPokaz(txt){
 }
 function camUnlock(){ if(camLock){ lastTime=Date.now(); camLockSet(false); } }
 $("camLockBtn").onclick = ()=>{ camUnlock(); if(mode==="ekran" && st.co){ st=empty(); undo=[]; render(); } say(mode==="ekran" ? "Zeskanuj kod kreskowy towaru." : "Zeskanuj kod."); };
-function noCam(){ return mode==="zamow" || mode==="przyj" || (mode==="admin" && (!isAdmin() || !["map","prod","stan"].includes(adTab))); }
+function noCam(){ return mode==="zamow" || mode==="przyj" || mode==="szukaj" || (mode==="admin" && (!isAdmin() || !["map","prod","stan"].includes(adTab))); }
 function camVis(){
   // w Szukaj aparat jest pod wyszukiwarką, w pozostałych zakładkach na górze
   // w panelu admina: zakładki na górze, aparat pod nimi
@@ -1993,7 +2001,7 @@ document.addEventListener("visibilitychange", ()=>{ if(document.hidden && camOn)
 
 // ---------- start ----------
 document.body.dataset.mode=mode;
-drawLokal(); askPerm(); camVis(); if(mode==="zamow"){ zamDraw(); render(); } drawPeople(); drawLoc(); adVis(); adMapDraw(); adShowTab(adTab, true); if(mode==="admin"){ adRender(); say(adPass ? "Panel administratora." : "Wpisz hasło administratora."); } else if(mode==="szukaj") say("Wpisz nazwę, powiedz 🎤 albo zeskanuj kod z opakowania – pokażę, gdzie leży."); if(mode==="miejsca" && !adPass) setMode("ekran");
+drawLokal(); askPerm(); arMount(); camVis(); if(mode==="zamow"){ zamDraw(); render(); } drawPeople(); drawLoc(); adVis(); adMapDraw(); adShowTab(adTab, true); if(mode==="admin"){ adRender(); say(adPass ? "Panel administratora." : "Wpisz hasło administratora."); } else if(mode==="szukaj") say("Wpisz nazwę albo powiedz 🎤 – pokażę, gdzie leży. Na dole: 🔮 Przeglądaj półkę."); if(mode==="miejsca" && !adPass) setMode("ekran");
 rows = LS.get("vm_rows", []);
 render(); drawLog(); status(); flush(); pull();
 </script>
