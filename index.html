@@ -116,6 +116,7 @@
   .afrow .r button.on{border-color:var(--acc);background:#eff6ff;color:var(--acc)}
   .afrow .r input{width:70px;font-size:18px;text-align:center;padding:6px;border:2px solid var(--line);border-radius:10px}
   .afrow .op{font-size:13px;color:var(--mut)}
+  .kuw{display:block;margin-top:4px;padding:6px 8px;background:#fff7ed;border-left:4px solid #f59e0b;border-radius:6px;font-size:13px;color:#7c2d12;white-space:pre-wrap}
   .adsec{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
   .adsec h3{margin:0 0 8px;font-size:16px}
   .adsec input:not([type=checkbox]){width:100%;padding:12px;font-size:16px;border:1px solid var(--line);border-radius:10px;margin-top:6px}
@@ -322,12 +323,19 @@
         <input id="adPName" placeholder="Nazwa produktu" autocomplete="off">
         <div class="hint" id="adPInfo"></div>
         <div class="row"><button class="big ok" id="adSaveProd">💾 Zapisz produkt</button></div>
+        <div id="adPUw" hidden>
+          <div class="tl">⚠ Uwagi do produktu (widzą je wszyscy przy wydawaniu, szukaniu i zamawianiu)</div>
+          <div id="adPUwList"></div>
+          <textarea id="adPUwTx" rows="2" style="width:100%;font-size:16px;padding:10px;border:2px solid var(--line);border-radius:12px;font-family:inherit;margin-top:6px" placeholder="Np. zamawiać tylko w Marrodent; uważać na rozmiar – bierzemy M; krótka data ważności, nie brać na zapas"></textarea>
+          <button class="sm" id="adPUwAdd" style="margin-top:6px">＋ Dodaj uwagę</button>
+        </div>
         <button class="sm cancel" id="adDelProd">🗑 Usuń ten produkt z listy</button>
       </div>
       <div class="adsec" data-adtab="foto">
         <h3>📷 Wydaj ze zdjęcia (tylko admin)</h3>
         <div class="hint">Połóż produkty obok siebie, nazwami do góry, i zrób zdjęcie. Claude rozpozna je w bazie – sprawdź każdy wiersz, popraw, co trzeba, i wydaj. Pracownicy dalej skanują kody.</div>
-        <label class="big ok filebtn" style="display:block;text-align:center;margin-top:8px">📷 Zrób zdjęcie<input type="file" id="afFile" accept="image/*" capture="environment" hidden></label>
+        <div class="row" style="gap:8px;margin-top:8px"><label class="big ok filebtn" style="flex:1;text-align:center;margin:0">📷 Zrób zdjęcie<input type="file" id="afFile" accept="image/*" capture="environment" hidden></label><label class="big filebtn" style="flex:1;text-align:center;margin:0">🖼 Z galerii<input type="file" id="afGal" accept="image/*" multiple hidden></label></div>
+        <div class="hint">Zdjęcie z grupy (WhatsApp itp.): zapisz je w telefonie i wybierz „Z galerii”.</div>
         <div id="afFotki" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
         <button class="big" id="afGo" disabled>🔍 Rozpoznaj</button>
         <div class="hint" id="afInfo" style="margin-top:6px"></div>
@@ -457,7 +465,9 @@
 <script src="config.js?v=8"></script>
 <script>
 let camLock = false;   // aparat zatrzymany po odczycie
-const APP_VERSION = "1796550753";
+let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
+const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
+const APP_VERSION = "1796550990";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 async function checkUpdate(){ try{ const v=(await fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.text())).trim(); if(v && v!==APP_VERSION && !st.co && !batch.length) location.reload(); }catch(e){} }
 setInterval(checkUpdate, 120000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpdate(); });
@@ -539,7 +549,7 @@ function render(changed){
   try{ if(mode==="ekran" && st.co && !camLock && !(linkCb && !$("linkbox").hidden)) camLockSet(true, "⏸ Towar wybrany – aparat zatrzymany"); else skanPauzaPokaz(); }catch(e){}
   const known = st.co && NAMES[st.co];
   $("v-co").textContent = !st.co ? "—" : (known ? NAMES[st.co] : "❓ nieznany towar");
-  $("c-co").innerHTML = st.co ? "kod: " + esc(st.co) + (MIEJSCA[st.co] ? '<div class="cloc">📍 ' + esc(MIEJSCA[st.co]) + '</div>' : "") + (st.waznosc ? '<div class="cexp">⏳ ważne do ' + esc(st.waznosc) + (st.partia ? ' · partia ' + esc(st.partia) : '') + '</div>' : "") : "";
+  $("c-co").innerHTML = st.co ? "kod: " + esc(st.co) + (MIEJSCA[st.co] ? '<div class="cloc">📍 ' + esc(MIEJSCA[st.co]) + '</div>' : "") + (st.waznosc ? '<div class="cexp">⏳ ważne do ' + esc(st.waznosc) + (st.partia ? ' · partia ' + esc(st.partia) : '') + '</div>' : "") + kUw(st.co) : "";
   $("rename").hidden = !known || !isAdmin();
   const nb = $("namebox"), showNb = !!st.co && !known;
   if(showNb && nb.hidden){ $("nameIn").value = ""; nb.hidden = false; setTimeout(()=>$("nameIn").focus(), 50); }
@@ -913,17 +923,21 @@ function afDraw(){
   const n = AF.poz.filter(p=>p.wyb).length;
   $("afSave").textContent = "✔ Wydaj zaznaczone ("+n+")"; $("afSave").disabled = !n;
 }
-$("afFile").addEventListener("change", async e=>{
-  const f=e.target.files[0]; e.target.value=""; if(!f) return;
+async function afLoad(e){
+  const files=[...e.target.files]; e.target.value="";
+  for(const f of files){
   if(AF.fotki.length>=3){ say("Maksymalnie 3 zdjęcia naraz.", "err"); return; }
   try{
     const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=URL.createObjectURL(f); });
     const k=Math.min(1, 1600/Math.max(img.width,img.height)), c=document.createElement("canvas");
     c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext("2d").drawImage(img,0,0,c.width,c.height);
     let q=0.8, d=c.toDataURL("image/jpeg",q); while(d.length>800000 && q>0.4){ q-=0.1; d=c.toDataURL("image/jpeg",q); }
-    AF.fotki.push(d); afDraw(); say("Dodano zdjęcie. Kliknij Rozpoznaj (albo zrób kolejne).", "ok");
+    AF.fotki.push(d); afDraw(); say("Dodano zdjęcie. Kliknij Rozpoznaj (albo dodaj kolejne).", "ok");
   }catch(err){ say("Nie udało się wczytać zdjęcia.", "err"); }
-});
+  }
+}
+$("afFile").addEventListener("change", afLoad);
+$("afGal").addEventListener("change", afLoad);
 $("afFotki").addEventListener("click",e=>{ const b=e.target.closest("button[data-d]"); if(!b) return; AF.fotki.splice(+b.dataset.d,1); afDraw(); });
 $("afGo").onclick = async ()=>{
   if(!API){ say("Brak połączenia z arkuszem.", "err"); return; }
@@ -958,6 +972,19 @@ $("afSave").onclick=()=>{
   say("✔ Wydano "+wyb.length+" poz. ("+AF.kto+")."+(pom?" Pominięto: "+pom+".":""), "ok"); feedback(true);
   AF={fotki:[], poz:[], kto:AF.kto, busy:false}; $("afInfo").textContent=""; afDraw();
   flush();
+};
+
+$("adPUwAdd").onclick = async ()=>{
+  const kod=$("adCode").value.trim(), t=$("adPUwTx").value.trim();
+  if(!NAMES[kod] || t.length<3){ say("Wpisz treść uwagi (produkt musi być na liście).", "err"); return; }
+  $("adPUwAdd").disabled=true;
+  try{
+    const j=await adPost({typ:"kom_prod", kod, nazwa:NAMES[kod], tresc:t, kto:me()||"Admin", lokal:LOKAL});
+    if(!j.ok) throw new Error(j.err||"błąd");
+    (KOMP[kod]=KOMP[kod]||[]).push({t, kto:me()||"Admin"}); LS.set("vm_komProd", KOMP);
+    $("adPUwTx").value=""; adShowProd(); say("✔ Dodano uwagę do: "+NAMES[kod], "ok"); feedback(true);
+  }catch(e){ say("Nie udało się zapisać uwagi: "+e.message, "err"); }
+  $("adPUwAdd").disabled=false;
 };
 
 let SPRZ = LS.get("vm_sprzet", {pom:{}, sp:{}});
@@ -1216,7 +1243,7 @@ $("adStQ").addEventListener("input",()=>{
   if(q.length<2){ box.innerHTML=""; return; }
   const words=q.split(/\s+/);
   const list=Object.keys(NAMES).filter(k=>{ const t=fold(NAMES[k]+" "+k); return words.every(w=>t.includes(w) || (w.length>=5 && t.includes(w.slice(0,w.length-2)))); }).sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl"));
-  box.innerHTML = list.length ? list.slice(0,15).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">Licz ›</span><b>${esc(NAMES[k])}</b><span class="hint">${esc(k)}${MIEJSCA[k]?" · 📍 "+esc(MIEJSCA[k]):""}</span></li>`).join("") : "<li>Nic nie znaleziono.</li>";
+  box.innerHTML = list.length ? list.slice(0,15).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">Licz ›</span><b>${esc(NAMES[k])}</b><span class="hint">${esc(k)}${MIEJSCA[k]?" · 📍 "+esc(MIEJSCA[k]):""}</span>${kUw(k)}</li>`).join("") : "<li>Nic nie znaleziono.</li>";
 });
 $("adStRes").addEventListener("click",e=>{ const li=e.target.closest("li.pick"); if(li){ $("adStQ").blur(); adStOpen(li.dataset.k); } });
 $("adStList").addEventListener("click",e=>{ const b=e.target.closest("button[data-d]"); if(!b) return; adStBatch=adStBatch.filter(x=>!(x.kod===b.dataset.d && x.lokal===LOKAL)); LS.set("vm_stBatch", adStBatch); adStDraw(); });
@@ -1293,6 +1320,7 @@ $("adPeople").addEventListener("click", async e=>{
 });
 function adShowProd(){
   const k=$("adCode").value.trim();
+  $("adPUw").hidden = !NAMES[k]; $("adPUwList").innerHTML = NAMES[k] ? (kUw(k) || '<span class="hint">Brak uwag.</span>') : "";
   if(!k){ $("adPInfo").textContent=""; return; }
   if(NAMES[k]){ $("adPName").value=NAMES[k]; $("adPInfo").textContent="Ten kod już jest na liście"+(MIEJSCA[k]?" · 📍 "+MIEJSCA[k]:"")+" – możesz zmienić nazwę."; }
   else { $("adPInfo").textContent="Nowy kod – wpisz nazwę."; }
@@ -1357,7 +1385,7 @@ function doSearch(code){
     list.sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl"));
   }
   if(!list.length){ box.innerHTML='<li>Nic nie znaleziono.</li>'; return; }
-  box.innerHTML=list.slice(0,40).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">Wydaj ›</span><b>${esc(NAMES[k]||"Nieznany towar")}</b><span class="hint">${esc(k)}</span><div class="where${MIEJSCA[k]?"":" none"}">${MIEJSCA[k]?"📍 "+esc(MIEJSCA[k]):"Brak przypisanego miejsca"}</div>${USTAWIL[k]?`<span class="hint">ustawił(a): ${esc(USTAWIL[k])}</span>`:""}</li>`).join("");
+  box.innerHTML=list.slice(0,40).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">Wydaj ›</span><b>${esc(NAMES[k]||"Nieznany towar")}</b><span class="hint">${esc(k)}</span><div class="where${MIEJSCA[k]?"":" none"}">${MIEJSCA[k]?"📍 "+esc(MIEJSCA[k]):"Brak przypisanego miejsca"}</div>${USTAWIL[k]?`<span class="hint">ustawił(a): ${esc(USTAWIL[k])}</span>`:""}${kUw(k)}</li>`).join("");
 }
 $("q").addEventListener("input",()=>doSearch());
 $("res").addEventListener("click",e=>{
@@ -1375,7 +1403,7 @@ function zamDraw(){
   $("zamLek").innerHTML = LEKARZE.length ? LEKARZE.map(l=>`<button data-l="${esc(l)}" class="${l===ZAM.lekarz?"on":""}">${esc(l)}</button>`).join("") : '<span class="hint">Brak lekarzy – administrator dodaje ich w Admin → Lekarze.</span>';
   if(document.activeElement!==$("zamUwagi")) $("zamUwagi").value = ZAM.uwagi||"";
   $("zamCnt").textContent = ZAM.items.length ? "("+ZAM.items.length+")" : "";
-  $("zamList").innerHTML = ZAM.items.length ? ZAM.items.map((it,i)=>`<li>${it.foto?`<img class="th" src="${it.foto}" alt="">`:""}<span class="grow">${it.foto?`<input class="fn" data-n="${i}" value="${esc(it.nazwa==="(zdjęcie)"?"":it.nazwa)}" placeholder="opis (opcjonalnie)" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:14px">`:`<b>${esc(it.nazwa)}</b>`}${it.kod?`<br><span class="hint">${esc(it.kod)}</span>`:(it.foto?'':'<br><span class="hint">opis tekstem</span>')}</span>
+  $("zamList").innerHTML = ZAM.items.length ? ZAM.items.map((it,i)=>`<li>${it.foto?`<img class="th" src="${it.foto}" alt="">`:""}<span class="grow">${it.foto?`<input class="fn" data-n="${i}" value="${esc(it.nazwa==="(zdjęcie)"?"":it.nazwa)}" placeholder="opis (opcjonalnie)" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:14px">`:`<b>${esc(it.nazwa)}</b>`}${it.kod?`<br><span class="hint">${esc(it.kod)}</span>${kUw(it.kod)}`:(it.foto?'':'<br><span class="hint">opis tekstem</span>')}</span>
     <span class="q"><button data-m="${i}">−</button><b>${it.ile}</b><button data-p="${i}">+</button></span>
     <button class="u" data-u="${i}">${it.jedn==="sztuki"?"szt.":"op."}</button><button class="x" data-d="${i}" title="Usuń">✕</button></li>`).join("") : '<li class="hint">Nic jeszcze nie dodano.</li>';
 }
@@ -1384,14 +1412,14 @@ function zamSearch(){
   if(q.length<2){ box.innerHTML=""; return; }
   const words=q.split(/\s+/);
   const list=Object.keys(NAMES).filter(k=>{ const t=fold(NAMES[k]+" "+k); return words.every(w=>t.includes(w) || (w.length>=5 && t.includes(w.slice(0,w.length-2)))); }).sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl"));
-  box.innerHTML = list.slice(0,12).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">＋ Dodaj</span><b>${esc(NAMES[k])}</b><span class="hint">${esc(k)}</span></li>`).join("")
+  box.innerHTML = list.slice(0,12).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">＋ Dodaj</span><b>${esc(NAMES[k])}</b><span class="hint">${esc(k)}</span>${kUw(k)}</li>`).join("")
     + `<li class="pick" data-t="1"><span class="go">＋ Dodaj</span><b>„${esc(raw)}”</b><span class="hint">nie ma na liście – dodaj jako opis</span></li>`;
 }
 function zamAdd(kod, nazwa){
   const ex = ZAM.items.find(x=>kod ? x.kod===kod : (!x.kod && fold(x.nazwa)===fold(nazwa)));
   if(ex) ex.ile++; else ZAM.items.push({kod:kod||"", nazwa, ile:1, jedn:(kod && jednDom(kod)) || "opakowanie"});
   zamSave(); $("zamQ").value=""; $("zamRes").innerHTML=""; zamDraw(); buzz(true);
-  say("Dodano: "+nazwa+". Możesz dodać kolejny produkt.", "ok");
+  say("Dodano: "+nazwa+"."+(kod && KOMP[kod] && KOMP[kod].length ? " ⚠ Ten produkt ma uwagę – przeczytaj na liście." : " Możesz dodać kolejny produkt."), kod && KOMP[kod] && KOMP[kod].length ? "err" : "ok");
 }
 $("zamQ").addEventListener("input", zamSearch);
 $("zamQ").addEventListener("keydown", e=>{ if(e.key==="Enter"){ const f=$("zamRes").querySelector("li.pick"); if(f) f.click(); } });
@@ -1517,7 +1545,7 @@ function isSearch(){
   if(q.length<2){ box.innerHTML=""; return; }
   const words=q.split(/\s+/);
   const list=Object.keys(NAMES).filter(k=>{ const t=fold(NAMES[k]+" "+k); return words.every(w=>t.includes(w) || (w.length>=5 && t.includes(w.slice(0,w.length-2)))); }).sort((a,b)=>NAMES[a].localeCompare(NAMES[b],"pl"));
-  box.innerHTML = list.length ? list.slice(0,15).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">Wydaj ›</span><b>${esc(NAMES[k])}</b><span class="hint">${esc(k)}${MIEJSCA[k]?" · 📍 "+esc(MIEJSCA[k]):""}</span></li>`).join("") : "<li>Nic nie znaleziono.</li>";
+  box.innerHTML = list.length ? list.slice(0,15).map(k=>`<li class="pick" data-k="${esc(k)}"><span class="go">Wydaj ›</span><b>${esc(NAMES[k])}</b><span class="hint">${esc(k)}${MIEJSCA[k]?" · 📍 "+esc(MIEJSCA[k]):""}</span>${kUw(k)}</li>`).join("") : "<li>Nic nie znaleziono.</li>";
 }
 $("isQ").addEventListener("input", isSearch);
 $("isRes").addEventListener("click",e=>{
@@ -1640,6 +1668,7 @@ async function pull(){
     if(Array.isArray(j.osoby)){ const same=JSON.stringify(j.osoby)===JSON.stringify(OSOBY); OSOBY=j.osoby; LS.set("vm_osoby", OSOBY); if(!same){ drawPeople(); render(); } }
     if(Array.isArray(j.lekarze)){ LEKARZE=j.lekarze; LS.set("vm_lekarze", LEKARZE); if(mode==="zamow") zamDraw(); if(mode==="admin" && adPass) adDrawLek(); }
     if(j.jednL){ JEDNL = j.jednL; LS.set("vm_jednL", JEDNL); }
+    if(j.komProd){ KOMP = j.komProd; LS.set("vm_komProd", KOMP); }
     if(j.sprzetApp && j.sprzetApp.pom){ SPRZ = j.sprzetApp; LS.set("vm_sprzet", SPRZ); if(mode==="zglos") zglDraw(); }
     if(j.stanyL){ STANYL = j.stanyL; LS.set("vm_stanyL", STANYL); if(mode==="admin" && adTab==="stan") adStDraw(); }
     if(j.lokale){ LOKALE = j.lokale; LS.set("vm_lokale", LOKALE); drawLokal(); }
