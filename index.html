@@ -483,7 +483,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796557148";
+const APP_VERSION = "1796560100";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 async function checkUpdate(){ try{ const v=(await fetch("version.txt?"+Date.now(),{cache:"no-store"}).then(r=>r.text())).trim(); if(v && v!==APP_VERSION && !st.co && !batch.length) location.reload(); }catch(e){} }
 setInterval(checkUpdate, 120000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpdate(); });
@@ -1010,7 +1010,7 @@ $("adPUwAdd").onclick = async ()=>{
 let AR = {on:false, stream:null, seen:{}, imgs:{}, fotki:LS.get("vm_arFotki",{}), timer:0, cv:null, sm:null, frames:0, ms:0, t0:0, sel:"", kodFoto:""};
 const arUrl = id => "https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w400";
 async function arLoadList(){
-  try{ const j=await adPost({typ:"zdjecia_lista"}); if(j.ok){ AR.fotki=j.zdjecia||{}; LS.set("vm_arFotki", AR.fotki); }
+  try{ const j=await adPost({typ:"zdjecia_lista"}); if(j.ok){ AR.fotki=j.zdjecia||{}; LS.set("vm_arFotki", AR.fotki); Object.keys(AR.fotki).forEach(arImg); }   // zdjęcia pobierane od razu, nie przy pierwszym kodzie
     $("arInfo").textContent = "Produkty ze zdjęciem: "+Object.keys(AR.fotki).length+" z "+Object.keys(NAMES).length+".";
   }catch(e){ $("arInfo").textContent = "Nie udało się pobrać listy zdjęć (offline?)."; }
 }
@@ -1021,7 +1021,7 @@ function arImg(kod){
 }
 function arKod(text){ try{ const p=parseScan(text); for(const c of [p.raw,p.key]) if(c && NAMES[c]) return c; for(const c of [p.raw,p.key]) if(c && KODY[c] && KODY[c].p) return KODY[c].p; }catch(e){} return ""; }
 async function arStart(){
-  if(typeof jsQR!=="function"){ say("Biblioteka AR jeszcze się ładuje – spróbuj za chwilę.", "err"); return; }
+  if(typeof jsQR!=="function" && !window.ZXingWASM) say("Ładuję czytnik kodów…");
   arLoadList();
   if(camOn) try{ await stopCam(); }catch(e){}
   try{
@@ -1031,8 +1031,9 @@ async function arStart(){
   $("arWrap").hidden=false; AR.on=true; AR.seen={}; AR.frames=0; AR.ms=0; AR.t0=performance.now();
   AR.sm = AR.sm || document.createElement("canvas");
   $("arGo").disabled=true; $("arStop").disabled=false;
-  say("AR działa – najedź na kody QR.", "ok");
-  arLoop();
+  AR.zx = await arZx();
+  say("AR działa ("+(AR.zx?"szybki czytnik":"czytnik zapasowy")+") – najedź na kody QR.", "ok");
+  arLoop(); requestAnimationFrame(arRaf);
 }
 function arStopF(){
   if(!AR.on && !AR.stream) return;
@@ -1040,28 +1041,43 @@ function arStopF(){
   try{ AR.stream && AR.stream.getTracks().forEach(t=>t.stop()); }catch(e){} AR.stream=null;
   $("arWrap").hidden=true; $("arGo").disabled=false; $("arStop").disabled=true;
 }
-function arLoop(){
+// Detekcja: zxing-wasm (C++ → WebAssembly) – wszystkie kody w kadrze w jednym przebiegu; zapas: jsQR z wycinkami.
+// Rysowanie: osobna pętla requestAnimationFrame (płynnie), z ostatnich znanych pozycji kodów.
+const ZX_SRC = "https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/dist/iife/reader/index.js";
+function arZx(){
+  if(window.ZXingWASM) return Promise.resolve(true);
+  if(AR.zxP) return AR.zxP;
+  AR.zxP = new Promise(res=>{ const sc=document.createElement("script"); sc.src=ZX_SRC; sc.onload=()=>res(!!window.ZXingWASM); sc.onerror=()=>res(false); document.head.appendChild(sc); setTimeout(()=>res(!!window.ZXingWASM), 8000); });
+  return AR.zxP;
+}
+async function arLoop(){
   if(!AR.on) return;
   const v=$("arVid"); if(!v.videoWidth){ AR.timer=setTimeout(arLoop,100); return; }
   const t1=performance.now();
-  const W=640, k=Math.min(1, W/v.videoWidth), w=Math.round(v.videoWidth*k), h=Math.round(v.videoHeight*k);
-  const sm=AR.sm; sm.width=w; sm.height=h; const c=sm.getContext("2d",{willReadFrequently:true}); c.drawImage(v,0,0,w,h);
+  const W=AR.zx ? 960 : 640, k=Math.min(1, W/v.videoWidth), w=Math.round(v.videoWidth*k), h=Math.round(v.videoHeight*k);
+  const sm=AR.sm; if(sm.width!==w){ sm.width=w; sm.height=h; } const c=sm.getContext("2d",{willReadFrequently:true}); c.drawImage(v,0,0,w,h);
   const now=Date.now();
-  // cały kadr + 2 kolejne wycinki (połówki i ćwiartki na zmianę) – jsQR widzi tylko 1 kod naraz, wycinki łapią pozostałe
-  const T=[[0,0,1,1],[0,0,.6,1],[.4,0,.6,1],[0,0,1,.6],[0,.4,1,.6],[0,0,.6,.6],[.4,0,.6,.6],[0,.4,.6,.6],[.4,.4,.6,.6]];
-  AR.ti = ((AR.ti||0) % (T.length-1));
-  const lista=[T[0], T[1+AR.ti], T[1+((AR.ti+1)%(T.length-1))]]; AR.ti+=2;
-  for(const [fx,fy,fw,fh] of lista){
-    const x0=Math.round(fx*w), y0=Math.round(fy*h), ww=Math.round(fw*w), hh=Math.round(fh*h);
-    const d=c.getImageData(x0,y0,ww,hh); const r=jsQR(d.data,ww,hh,{inversionAttempts:"dontInvert"});
-    if(!r) continue;
-    const L=r.location, pts=[L.topLeftCorner,L.topRightCorner,L.bottomRightCorner,L.bottomLeftCorner].map(q=>({x:(q.x+x0)/w, y:(q.y+y0)/h}));
-    AR.seen[r.data]={kod:arKod(r.data), pts, t:now};
+  if(AR.zx){
+    try{
+      const res = await ZXingWASM.readBarcodes(c.getImageData(0,0,w,h), {formats:["QRCode"], maxNumberOfSymbols:12, tryHarder:false, tryRotate:false, tryInvert:false, tryDownscale:true});
+      for(const r of res){ if(!r.isValid || !r.text) continue; const P=r.position;
+        const pts=[P.topLeft,P.topRight,P.bottomRight,P.bottomLeft].map(q=>({x:q.x/w, y:q.y/h}));
+        AR.seen[r.text]={kod:arKod(r.text), pts, t:now}; }
+    }catch(e){ AR.zx=false; }
+  } else if(typeof jsQR==="function"){
+    const T=[[0,0,1,1],[0,0,.6,1],[.4,0,.6,1],[0,0,1,.6],[0,.4,1,.6],[0,0,.6,.6],[.4,0,.6,.6],[0,.4,.6,.6],[.4,.4,.6,.6]];
+    AR.ti=((AR.ti||0)%(T.length-1)); const lista=[T[0],T[1+AR.ti],T[1+((AR.ti+1)%(T.length-1))]]; AR.ti+=2;
+    for(const [fx,fy,fw,fh] of lista){
+      const x0=Math.round(fx*w), y0=Math.round(fy*h), ww=Math.round(fw*w), hh=Math.round(fh*h);
+      const r=jsQR(c.getImageData(x0,y0,ww,hh).data,ww,hh,{inversionAttempts:"dontInvert"}); if(!r) continue;
+      const L=r.location, pts=[L.topLeftCorner,L.topRightCorner,L.bottomRightCorner,L.bottomLeftCorner].map(q=>({x:(q.x+x0)/w, y:(q.y+y0)/h}));
+      AR.seen[r.data]={kod:arKod(r.data), pts, t:now};
+    }
   }
   AR.frames++; AR.ms += performance.now()-t1;
-  arDraw();
-  AR.timer=setTimeout(arLoop, 30);
+  AR.timer=setTimeout(arLoop, Math.max(0, 33-(performance.now()-t1)));   // max ~30 odczytów/s – telefon się nie grzeje
 }
+function arRaf(){ if(!AR.on) return; arDraw(); requestAnimationFrame(arRaf); }
 function arDraw(){
   const cv=$("arCv"), box=$("arWrap").getBoundingClientRect(), dpr=Math.min(2, window.devicePixelRatio||1);
   if(cv.width!==Math.round(box.width*dpr)){ cv.width=Math.round(box.width*dpr); cv.height=Math.round(box.height*dpr); }
@@ -1069,7 +1085,7 @@ function arDraw(){
   g.clearRect(0,0,W,H);
   AR.boxes=[];
   for(const key in AR.seen){
-    const s=AR.seen[key]; if(now-s.t>900){ delete AR.seen[key]; continue; }
+    const s=AR.seen[key]; if(now-s.t>600){ delete AR.seen[key]; continue; }
     const xs=s.pts.map(q=>q.x*W), ys=s.pts.map(q=>q.y*H);
     const cx=(Math.min(...xs)+Math.max(...xs))/2, cy=(Math.min(...ys)+Math.max(...ys))/2;
     const side=Math.max(Math.max(...xs)-Math.min(...xs), Math.max(...ys)-Math.min(...ys))*1.5;
@@ -1093,7 +1109,7 @@ function arDraw(){
     if(s.kod) AR.boxes.push({kod:s.kod, x:x/dpr, y:y/dpr, s:side/dpr});
   }
   const sec=(performance.now()-AR.t0)/1000;
-  if(sec>1){ $("arStat").textContent = (AR.frames/sec).toFixed(1)+" klatek/s · "+(AR.ms/AR.frames).toFixed(0)+" ms/klatkę · kodów: "+Object.keys(AR.seen).length; if(sec>5){ AR.t0=performance.now(); AR.frames=0; AR.ms=0; } }
+  if(sec>1){ $("arStat").textContent = (AR.zx?"zxing ":"jsQR ")+(AR.frames/sec).toFixed(1)+" odczytów/s · "+(AR.ms/AR.frames).toFixed(0)+" ms/klatkę · kodów: "+Object.keys(AR.seen).length; if(sec>5){ AR.t0=performance.now(); AR.frames=0; AR.ms=0; } }
 }
 $("arGo").onclick = arStart;
 $("arStop").onclick = arStopF;
