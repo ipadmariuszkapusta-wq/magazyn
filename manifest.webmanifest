@@ -1,6 +1,6 @@
 {
-  "name": "Magazyn Vilamed",
-  "short_name": "Magazyn",
+  "name": "Vilappka – magazyn Vilamed",
+  "short_name": "Vilappka",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

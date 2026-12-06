@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2563eb">
-<title>Magazyn – wydawanie</title>
+<title>Vilappka</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <link rel="icon" href="icon-192.png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Magazyn">
+<meta name="apple-mobile-web-app-title" content="Vilappka">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
   :root{--bg:#f6f7f9;--card:#fff;--ink:#1b1f24;--mut:#6b7280;--ok:#15803d;--okbg:#dcfce7;--err:#b91c1c;--errbg:#fee2e2;--acc:#2563eb;--line:#e5e7eb}
@@ -207,7 +207,7 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Magazyn – wydawanie <span class="dot" id="net">…</span></h1>
+  <h1>Vilappka <span class="dot" id="net">…</span></h1>
   <div class="modes"><button id="m-ekran">📦 Wydaj</button><button id="m-miejsca" hidden>📍 Miejsca</button><button id="m-szukaj">🔍 Szukaj</button><button id="m-zamow">🛒 Zamów</button><button id="m-przyj">📥 Przyjmij</button><button id="m-zglos" hidden>🛠️ Zgłoś</button><button id="m-admin">🎛️ Admin</button></div>
   <div class="mebar" id="meBar" hidden><span id="meAv"></span><b id="meName"></b><select id="lokSel" title="Lokal"></select><a href="#" id="meChange">zmień osobę</a></div>
   <div id="whoBox" hidden>
@@ -495,7 +495,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796582111";
+const APP_VERSION = "1796592981";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 // Przeładuj tylko na NOWSZĄ wersję (serwery GitHub przez chwilę potrafią oddawać starszy version.txt) i z adresem ?v=…,
 // żeby telefon nie wziął starej strony z pamięci podręcznej.
