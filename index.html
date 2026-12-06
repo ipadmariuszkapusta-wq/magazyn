@@ -495,7 +495,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796574401";
+const APP_VERSION = "1796582111";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 // Przeładuj tylko na NOWSZĄ wersję (serwery GitHub przez chwilę potrafią oddawać starszy version.txt) i z adresem ?v=…,
 // żeby telefon nie wziął starej strony z pamięci podręcznej.
@@ -1141,8 +1141,17 @@ function arSheet(kod){
   AR.sel=kod; const id=AR.fotki[kod];
   $("arSheet").hidden=false;
   $("arSheet").innerHTML = `${id?`<img src="${arUrl(id)}" alt="">`:""}<b>${esc(NAMES[kod]||kod)}</b><br><span class="hint">${esc(kod)}${MIEJSCA[kod]?" · 📍 "+esc(MIEJSCA[kod]):""}</span>${kUw(kod)}
-    <div style="clear:both"></div><button class="big ok" id="arWyd" style="margin-top:8px">📦 Wydaj ten produkt</button>${isAdmin()?`<button class="big" id="arFoto" style="margin-top:6px">📷 ${id?"Zmień zdjęcie":"Dodaj zdjęcie"}</button>`:""}`;
-  if($("arFoto")) $("arFoto").onclick = ()=>$("arFile").click();
+    <div style="clear:both"></div><button class="big ok" id="arWyd" style="margin-top:8px">📦 Wydaj ten produkt</button><button class="big" id="arFoto" style="margin-top:6px">📷 ${id?"Zmień zdjęcie produktu":"Dodaj zdjęcie produktu"}</button>
+    <div id="arPwd" class="srow" style="margin-top:6px" hidden><input id="arPwdIn" type="password" inputmode="numeric" placeholder="Hasło admina" autocomplete="off"><button class="sm" id="arPwdGo">OK</button></div>`;
+  $("arFoto").onclick = ()=>{ if(isAdmin()) return $("arFile").click();      // zmiana zdjęcia – tylko admin; hasło wpisuje się tu, bez wychodzenia z AR
+    $("arPwd").hidden=false; $("arPwdIn").focus(); say("Zmiana zdjęcia – wpisz hasło admina.", ""); };
+  $("arPwdGo").onclick = async ()=>{ const p=$("arPwdIn").value.trim(); if(!p) return;
+    try{ adPass=p; const j=await adPost({typ:"admin_check"});
+      if(!j.ok){ adPass=""; $("arPwdIn").value=""; say("Złe hasło.", "err"); feedback(false); return; }
+      try{ sessionStorage.setItem("vm_ad", p); }catch(e){} try{ adVis(); }catch(e){}
+      arSheet(kod); say("✔ Odblokowane – kliknij „📷 Zmień zdjęcie produktu”.", "ok"); feedback(true);
+    }catch(e){ adPass=""; say("Brak połączenia.", "err"); } };
+  $("arPwdIn").addEventListener("keydown", e=>{ if(e.key==="Enter") $("arPwdGo").click(); });
   $("arWyd").onclick = ()=>{ arStopF(); $("arSheet").hidden=true; st=empty(); undo=[]; st.co=kod; st.jedn=jednDom(kod); st.ile="1"; setMode("ekran"); render("co"); window.scrollTo({top:0,behavior:"smooth"}); say("✓ "+(NAMES[kod]||kod)+" — "+P(nextStep()), "ok"); buzz(true); };
 }
 $("arFile").addEventListener("change", async e=>{
