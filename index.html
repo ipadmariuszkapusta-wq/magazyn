@@ -495,7 +495,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796592981";
+const APP_VERSION = "1796637309";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 // Przeładuj tylko na NOWSZĄ wersję (serwery GitHub przez chwilę potrafią oddawać starszy version.txt) i z adresem ?v=…,
 // żeby telefon nie wziął starej strony z pamięci podręcznej.
@@ -1028,15 +1028,23 @@ $("adPUwAdd").onclick = async ()=>{
 let AR = {on:false, stream:null, seen:{}, imgs:{}, fotki:LS.get("vm_arFotki",{}), timer:0, cv:null, sm:null, frames:0, ms:0, t0:0, sel:"", kodFoto:""};
 const arUrl = id => "https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w400";
 async function arLoadList(){
-  try{ const j=await (await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({typ:"zdjecia_lista"})})).json(); if(j.ok){ AR.fotki=j.zdjecia||{}; LS.set("vm_arFotki", AR.fotki); Object.keys(AR.fotki).forEach(arImg); }   // zdjęcia pobierane od razu, nie przy pierwszym kodzie
+  try{ const j=await (await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({typ:"zdjecia_lista"})})).json(); if(j.ok){ AR.fotki=j.zdjecia||{}; LS.set("vm_arFotki", AR.fotki); arPreload(Object.keys(AR.fotki)); }   // zdjęcia pobierane od razu (po 4 naraz – Dysk Google nie lubi 160 zapytań jednocześnie)
     $("arInfo").textContent = isAdmin() ? "Produkty ze zdjęciem: "+Object.keys(AR.fotki).length+" z "+Object.keys(NAMES).length+"." : "";
   }catch(e){ $("arInfo").textContent = "Nie udało się pobrać listy zdjęć (offline?)."; }
 }
-function arImg(kod){
+function arImg(kod, fromQueue){
   const id=AR.fotki[kod]; if(!id) return null;
-  let im=AR.imgs[kod]; if(im && im._id===id) return im;
-  im=new Image(); im._id=id; im.src=arUrl(id); AR.imgs[kod]=im; return im;
+  let im=AR.imgs[kod];
+  if(im && im._id===id){
+    if(!im._err || Date.now()-im._err<2500){ if(fromQueue) setTimeout(arPreNext,0); return im; }    // nie wczytało się → ponów (co 2,5 s, aż się uda)
+    im._n=(im._n||0)+1;
+  } else im=null;
+  const n=im?im._n:0; im=new Image(); im._id=id; im._n=n;
+  im.onerror=()=>{ im._err=Date.now(); if(fromQueue) arPreNext(); }; im.onload=()=>{ im._err=0; if(fromQueue) arPreNext(); };
+  im.src=arUrl(id)+(n?"&r="+n:""); AR.imgs[kod]=im; return im;
 }
+function arPreload(keys){ AR.preQ=keys.filter(k=>!(AR.imgs[k] && AR.imgs[k]._id===AR.fotki[k] && AR.imgs[k].naturalWidth)); for(let i=0;i<4;i++) arPreNext(); }
+function arPreNext(){ const q=AR.preQ||[]; while(q.length){ const k=q.shift(); const im=AR.imgs[k]; if(im && im._id===AR.fotki[k] && !im._err) continue; arImg(k, true); return; } }
 function arKod(text){ try{ const p=parseScan(text); for(const c of [p.raw,p.key]) if(c && NAMES[c]) return c; for(const c of [p.raw,p.key]) if(c && KODY[c] && KODY[c].p) return KODY[c].p; }catch(e){} return ""; }
 async function arStart(){
   if(typeof jsQR!=="function" && !window.ZXingWASM) say("Ładuję czytnik kodów…");
