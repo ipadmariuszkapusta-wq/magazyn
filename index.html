@@ -128,6 +128,12 @@
   .zglsel{width:100%;font-size:16px;padding:10px;border:2px solid var(--line);border-radius:12px;background:#fff;margin-top:6px}
   #meAv .av{width:34px;height:34px;font-size:13px;flex:0 0 auto;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
   #meAv{display:inline-flex;vertical-align:middle;margin-right:6px}
+  .zh{list-style:none;padding:0;margin:6px 0}
+  .zh>li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#fff}
+  .zh .zt{font-size:13px;color:#6b7280;margin-bottom:4px}
+  .zh .zp{display:flex;gap:8px;align-items:baseline;justify-content:space-between;padding:3px 0;font-size:15px}
+  .zh .zs{flex:0 0 auto;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#f3f4f6;color:#374151;white-space:nowrap}
+  .zh .zs.w{background:#eff6ff;color:#1d4ed8} .zh .zs.z{background:#fef3c7;color:#92400e} .zh .zs.d{background:#dcfce7;color:#166534} .zh .zs.x{background:#fee2e2;color:#991b1b}
   .av.lekav{width:28px;height:28px;font-size:12px}
   .adsec{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
   .adsec h3{margin:0 0 8px;font-size:16px}
@@ -391,6 +397,8 @@
     <textarea id="zamUwagi" rows="2" placeholder="Uwagi (opcjonalnie), np. pilne na wtorek"></textarea>
     <button class="big ok" id="zamSend">📨 Wyślij zamówienie</button>
     <button class="sm cancel" id="zamClear" style="margin-top:8px">Wyczyść</button>
+    <h2 style="margin-top:22px">Historia zamówień <span class="hint" style="font-weight:400">(ostatnie 45 dni)</span></h2>
+    <ul class="zh" id="zamHist"><li class="hint">Wczytuję…</li></ul>
   </div>
 
   <div id="zamDone" hidden>
@@ -495,7 +503,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796637597";
+const APP_VERSION = "1796651679";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 // Przeładuj tylko na NOWSZĄ wersję (serwery GitHub przez chwilę potrafią oddawać starszy version.txt) i z adresem ?v=…,
 // żeby telefon nie wziął starej strony z pamięci podręcznej.
@@ -802,7 +810,7 @@ function setMode(m){
   render();
   if(m==="miejsca"){ drawLoc(); say(locPrompt()); }
   else if(m==="szukaj"){ say("Wpisz nazwę albo powiedz 🎤 – pokażę, gdzie leży. Na dole: 🔮 Przeglądaj półkę."); doSearch(); }
-  else if(m==="zamow"){ zamDraw(); say("Dodaj produkty (wpisz albo powiedz 🎤) i wyślij zamówienie. Lekarza wybierz tylko, jeśli zamówienie jest dla niego."); }
+  else if(m==="zamow"){ zamDraw(); zamHistLoad(); say("Dodaj produkty (wpisz albo powiedz 🎤) i wyślij zamówienie. Lekarza wybierz tylko, jeśli zamówienie jest dla niego."); }
   else if(m==="przyj"){ przDraw(); say("Zrób zdjęcie dokumentu dostawy i kliknij „Przyszło – wyślij”."); }
   else if(m==="zglos"){ zglDraw(); say("Zgłoś usterkę: kto, gdzie (albo zeskanuj kod QR), co jest nie tak, zdjęcie."); }
   else say(st.co ? P(nextStep()) : "Zeskanuj kod kreskowy towaru, resztę wybierz na ekranie.");
@@ -1683,7 +1691,32 @@ $("zamSend").onclick=()=>{
   say("📨 Zamówienie wysłane ("+n+" poz.).", "ok"); feedback(true);
   $("zamDoneInfo").textContent = z.lekarz+" · "+n+" poz. – Mariusz dostanie maila."+(navigator.onLine===false?" (Brak internetu – wyśle się samo, gdy wróci zasięg.)":"");
   $("zamDone").hidden=false;
+  setTimeout(zamHistLoad, 4000);
 };
+// ── Historia zamówień (serwer: zam_historia) – żeby asysta widziała, co już zamówiła i na jakim jest etapie ──
+let ZAMH = LS.get("vm_zamHist", null);
+function zamStatus(p){
+  const s=fold(p.status||"");
+  if(/anul/.test(s)) return ["x","✖ anulowane"];
+  if(/dostarcz|przyj|odebr/.test(s)) return ["d","✅ dostarczone"];
+  if(/zamowion|wyslane do|w drodze/.test(s)) return ["z","🚚 zamówione"+(p.data?" "+p.data:"")];
+  if(/^wyslane$/.test(s)) return ["w","📨 wysłane"];
+  return ["w","📝 przyjęte"];
+}
+function zamHistDraw(){
+  const box=$("zamHist"); if(!box) return;
+  const czeka=(queue||[]).filter(q=>q.typ==="zamowienie");
+  const lista=[...czeka.map(q=>({t:q.t, lekarz:q.lekarz, kto:q.kto, uwagi:q.uwagi, poz:q.pozycje.map(x=>({nazwa:x.nazwa||NAMES[x.kod]||x.kod, ile:x.ile, j:x.jedn||x.j||"", status:"⏳"}))})), ...((ZAMH&&ZAMH.zam)||[])];
+  if(!lista.length){ box.innerHTML='<li class="hint">Brak zamówień w ostatnich 45 dniach.</li>'; return; }
+  const dt=t=>{ const d=new Date(t); return d.toLocaleDateString("pl-PL",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"}); };
+  box.innerHTML = lista.map(z=>`<li><div class="zt">${dt(z.t)} · 🩺 ${esc(z.lekarz||"Magazyn")}${z.kto?" · "+esc(z.kto):""}</div>${z.poz.map(p=>{ const [c,txt]= p.status==="⏳" ? ["w","⏳ czeka na internet"] : zamStatus(p);
+    return `<div class="zp"><span>${esc(p.nazwa||p.kod)} <span class="hint">× ${esc(String(p.ile||1))} ${/szt/.test(p.j||"")?"szt.":"op."}</span></span><span class="zs ${c}">${txt}</span></div>`; }).join("")}${z.uwagi?`<div class="hint">💬 ${esc(z.uwagi)}</div>`:""}</li>`).join("");
+}
+async function zamHistLoad(){
+  zamHistDraw();
+  try{ const j=await (await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({typ:"zam_historia", lokal:LOKAL})})).json();
+    if(j.ok){ ZAMH=j; LS.set("vm_zamHist", j); zamHistDraw(); } }catch(e){ if(!ZAMH) $("zamHist").innerHTML='<li class="hint">Nie udało się wczytać historii (brak internetu?).</li>'; }
+}
 (function(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if(!SR){ $("zamMic").hidden = true; return; }
@@ -2082,7 +2115,7 @@ document.addEventListener("visibilitychange", ()=>{ if(document.hidden && camOn)
 
 // ---------- start ----------
 document.body.dataset.mode=mode;
-drawLokal(); askPerm(); arMount(); camVis(); if(mode==="zamow"){ zamDraw(); render(); } drawPeople(); drawLoc(); adVis(); adMapDraw(); adShowTab(adTab, true); if(mode==="admin"){ adRender(); say(adPass ? "Panel administratora." : "Wpisz hasło administratora."); } else if(mode==="szukaj") say("Wpisz nazwę albo powiedz 🎤 – pokażę, gdzie leży. Na dole: 🔮 Przeglądaj półkę."); if((mode==="miejsca" || mode==="zglos") && !adPass) setMode("ekran");
+drawLokal(); askPerm(); arMount(); camVis(); if(mode==="zamow"){ zamDraw(); render(); zamHistLoad(); } drawPeople(); drawLoc(); adVis(); adMapDraw(); adShowTab(adTab, true); if(mode==="admin"){ adRender(); say(adPass ? "Panel administratora." : "Wpisz hasło administratora."); } else if(mode==="szukaj") say("Wpisz nazwę albo powiedz 🎤 – pokażę, gdzie leży. Na dole: 🔮 Przeglądaj półkę."); if((mode==="miejsca" || mode==="zglos") && !adPass) setMode("ekran");
 rows = LS.get("vm_rows", []);
 render(); drawLog(); status(); flush(); pull();
 </script>
