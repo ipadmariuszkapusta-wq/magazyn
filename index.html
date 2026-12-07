@@ -495,7 +495,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796637309";
+const APP_VERSION = "1796637597";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 // Przeładuj tylko na NOWSZĄ wersję (serwery GitHub przez chwilę potrafią oddawać starszy version.txt) i z adresem ?v=…,
 // żeby telefon nie wziął starej strony z pamięci podręcznej.
@@ -1028,7 +1028,7 @@ $("adPUwAdd").onclick = async ()=>{
 let AR = {on:false, stream:null, seen:{}, imgs:{}, fotki:LS.get("vm_arFotki",{}), timer:0, cv:null, sm:null, frames:0, ms:0, t0:0, sel:"", kodFoto:""};
 const arUrl = id => "https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w400";
 async function arLoadList(){
-  try{ const j=await (await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({typ:"zdjecia_lista"})})).json(); if(j.ok){ AR.fotki=j.zdjecia||{}; LS.set("vm_arFotki", AR.fotki); arPreload(Object.keys(AR.fotki)); }   // zdjęcia pobierane od razu (po 4 naraz – Dysk Google nie lubi 160 zapytań jednocześnie)
+  try{ const j=await (await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({typ:"zdjecia_lista"})})).json(); if(j.ok){ AR.fotki=j.zdjecia||{}; LS.set("vm_arFotki", AR.fotki); }   // zdjęcia pobierane dopiero, gdy kod pojawi się w kadrze (ok. 20–40 KB każde, potem z pamięci przeglądarki)
     $("arInfo").textContent = isAdmin() ? "Produkty ze zdjęciem: "+Object.keys(AR.fotki).length+" z "+Object.keys(NAMES).length+"." : "";
   }catch(e){ $("arInfo").textContent = "Nie udało się pobrać listy zdjęć (offline?)."; }
 }
@@ -1125,7 +1125,7 @@ function arDraw(){
       g.drawImage(im, cx-iw/2, cy-ih/2, iw, ih);
     } else {
       g.fillStyle="#111"; g.font=`700 ${Math.max(10, side/12)}px system-ui`; g.textAlign="center"; g.textBaseline="middle";
-      g.fillText(s.kod ? "📷 brak zdjęcia" : "❓ nieznany kod", cx, cy);
+      g.fillText(s.kod ? (AR.fotki[s.kod] ? "⏳ wczytuję…" : "📷 brak zdjęcia") : "❓ nieznany kod", cx, cy);
     }
     g.restore();
     const name = s.kod ? (NAMES[s.kod]||s.kod) : key;
