@@ -397,7 +397,7 @@
     <textarea id="zamUwagi" rows="2" placeholder="Uwagi (opcjonalnie), np. pilne na wtorek"></textarea>
     <button class="big ok" id="zamSend">📨 Wyślij zamówienie</button>
     <button class="sm cancel" id="zamClear" style="margin-top:8px">Wyczyść</button>
-    <h2 style="margin-top:22px">Historia zamówień <span class="hint" style="font-weight:400">(ostatnie 45 dni)</span></h2>
+    <h2 style="margin-top:22px">Historia zamówień <span class="hint" style="font-weight:400">(ostatnie 2 tygodnie)</span></h2>
     <ul class="zh" id="zamHist"><li class="hint">Wczytuję…</li></ul>
   </div>
 
@@ -503,7 +503,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796651679";
+const APP_VERSION = "1796712532";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 // Przeładuj tylko na NOWSZĄ wersję (serwery GitHub przez chwilę potrafią oddawać starszy version.txt) i z adresem ?v=…,
 // żeby telefon nie wziął starej strony z pamięci podręcznej.
@@ -1707,11 +1707,20 @@ function zamHistDraw(){
   const box=$("zamHist"); if(!box) return;
   const czeka=(queue||[]).filter(q=>q.typ==="zamowienie");
   const lista=[...czeka.map(q=>({t:q.t, lekarz:q.lekarz, kto:q.kto, uwagi:q.uwagi, poz:q.pozycje.map(x=>({nazwa:x.nazwa||NAMES[x.kod]||x.kod, ile:x.ile, j:x.jedn||x.j||"", status:"⏳"}))})), ...((ZAMH&&ZAMH.zam)||[])];
-  if(!lista.length){ box.innerHTML='<li class="hint">Brak zamówień w ostatnich 45 dniach.</li>'; return; }
+  if(!lista.length){ box.innerHTML='<li class="hint">Brak zamówień w ostatnich 2 tygodniach.</li>'; return; }
   const dt=t=>{ const d=new Date(t); return d.toLocaleDateString("pl-PL",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"}); };
-  box.innerHTML = lista.map(z=>`<li><div class="zt">${dt(z.t)} · 🩺 ${esc(z.lekarz||"Magazyn")}${z.kto?" · "+esc(z.kto):""}</div>${z.poz.map(p=>{ const [c,txt]= p.status==="⏳" ? ["w","⏳ czeka na internet"] : zamStatus(p);
+  const adm=isAdmin();
+  box.innerHTML = lista.map(z=>`<li><div class="zt">${adm&&z.id?`<button class="sm cancel" data-zdel="${esc(z.id)}" style="float:right;width:auto;display:inline-block;padding:2px 10px;margin:-2px 0 0 6px;font-size:12px">🗑 Usuń</button>`:""}${dt(z.t)} · 🩺 ${esc(z.lekarz||"Magazyn")}${z.kto?" · "+esc(z.kto):""}</div>${z.poz.map(p=>{ const [c,txt]= p.status==="⏳" ? ["w","⏳ czeka na internet"] : zamStatus(p);
     return `<div class="zp"><span>${esc(p.nazwa||p.kod)} <span class="hint">× ${esc(String(p.ile||1))} ${/szt/.test(p.j||"")?"szt.":"op."}</span></span><span class="zs ${c}">${txt}</span></div>`; }).join("")}${z.uwagi?`<div class="hint">💬 ${esc(z.uwagi)}</div>`:""}</li>`).join("");
 }
+$("zamHist").addEventListener("click", async e=>{
+  const b=e.target.closest("[data-zdel]"); if(!b) return;
+  if(!b.dataset.sure){ b.dataset.sure="1"; b.textContent="Na pewno? Kliknij jeszcze raz"; setTimeout(()=>{ if(b.isConnected){ delete b.dataset.sure; b.textContent="🗑 Usuń"; } }, 4000); return; }
+  b.disabled=true; b.textContent="Usuwam…";
+  try{ const j=await adPost({typ:"zam_usun", id:b.dataset.zdel}); if(!j.ok) throw new Error(j.err||"błąd");
+    if(ZAMH&&ZAMH.zam){ ZAMH.zam=ZAMH.zam.filter(z=>z.id!==b.dataset.zdel); LS.set("vm_zamHist", ZAMH); } zamHistDraw(); say("Usunięto zamówienie z historii.", "ok");
+  }catch(err){ b.disabled=false; b.textContent="🗑 Usuń"; say("Nie udało się usunąć: "+err.message, "err"); }
+});
 async function zamHistLoad(){
   zamHistDraw();
   try{ const j=await (await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({typ:"zam_historia", lokal:LOKAL})})).json();
