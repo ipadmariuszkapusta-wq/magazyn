@@ -344,6 +344,21 @@
       </div>
       <div class="adsec" data-adtab="prod">
         <h3>📦 Produkty</h3>
+        <div class="tl">➕ Nowy produkt do bazy</div>
+        <div class="hint">Zrób zdjęcie, wpisz nazwę i od razu stan, minimum i maksimum. Produkt dostanie nowy kod (VM…), pojawi się w Stanach i minimach, a zdjęcie – w 🔮 AR.</div>
+        <div class="adphoto">
+          <div class="av big" id="npPrev" style="border-radius:12px">📷</div>
+          <label class="sm filebtn">📷 Zdjęcie produktu<input type="file" id="npFile" accept="image/*" hidden></label>
+        </div>
+        <input id="npNazwa" placeholder="Nazwa produktu, np. Gutaperka 04 25 100 szt." autocomplete="off">
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px">
+          <label class="hint" style="margin:0">Jednostka<select id="npJedn" style="width:100%;padding:12px 4px;font-size:16px;border:1px solid var(--line);border-radius:10px;margin-top:6px;background:#fff"><option value="szt.">szt.</option><option value="op.">op.</option></select></label>
+          <label class="hint" style="margin:0">Stan teraz<input id="npStan" type="number" inputmode="numeric" min="0" placeholder="0"></label>
+          <label class="hint" style="margin:0">Minimum<input id="npMin" type="number" inputmode="numeric" min="0"></label>
+          <label class="hint" style="margin:0">Maksimum<input id="npMax" type="number" inputmode="numeric" min="0" placeholder="opcj."></label>
+        </div>
+        <button class="big ok" id="npAdd" style="margin-top:8px">➕ Dodaj nowy produkt</button>
+        <div class="tl" style="margin-top:18px">✏️ Kod z opakowania / zmiana nazwy</div>
         <div class="hint">Zeskanuj kod produktu (albo wpisz), podaj nazwę i zapisz. Istniejący kod = zmiana nazwy.</div>
         <input id="adCode" placeholder="Kod kreskowy" autocomplete="off">
         <input id="adPName" placeholder="Nazwa produktu" autocomplete="off">
@@ -1546,6 +1561,32 @@ function adShowProd(){
   if(NAMES[k]){ $("adPName").value=NAMES[k]; $("adPInfo").textContent="Ten kod już jest na liście"+(MIEJSCA[k]?" · 📍 "+MIEJSCA[k]:"")+" – możesz zmienić nazwę."; }
   else { $("adPInfo").textContent="Nowy kod – wpisz nazwę."; }
 }
+let npFoto="";
+$("npFile").addEventListener("change", async e=>{
+  const f=e.target.files[0]; e.target.value=""; if(!f) return;
+  try{
+    const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=URL.createObjectURL(f); });
+    const k=Math.min(1, 600/Math.max(img.width,img.height)), c=document.createElement("canvas");
+    c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    npFoto=c.toDataURL("image/jpeg",0.75);
+    $("npPrev").outerHTML=`<img class="av big" id="npPrev" src="${npFoto}" alt="" style="border-radius:12px;object-fit:cover">`;
+  }catch(err){ say("Nie udało się wczytać zdjęcia.", "err"); }
+});
+$("npAdd").onclick = async ()=>{
+  const nazwa=$("npNazwa").value.trim(); if(nazwa.length<2){ say("Wpisz nazwę produktu.", "err"); $("npNazwa").focus(); return; }
+  const low=nazwa.toLowerCase(), jest=Object.keys(NAMES).find(k=>String(NAMES[k]).trim().toLowerCase()===low);
+  if(jest){ say("Taki produkt już jest: "+NAMES[jest]+" ("+jest+").", "err"); feedback(false); return; }
+  const b=$("npAdd"); b.disabled=true; b.textContent="Zapisuję…";
+  try{
+    const j=await adPost({typ:"produkt_nowy", nazwa, jedn:$("npJedn").value, lokal:LOKAL, stan:$("npStan").value, min:$("npMin").value, max:$("npMax").value, zdjecie:npFoto, kto:me()||"Admin"});
+    if(!j.ok){ say(j.err==="haslo"?"Złe hasło administratora.":"Nie dodano: "+(j.err||"błąd serwera"), "err"); feedback(false); return; }
+    NAMES[j.kod]=nazwa; LS.set("vm_names", NAMES);
+    if(j.zdjecie){ AR.fotki[j.kod]=j.zdjecie; LS.set("vm_arFotki", AR.fotki); if(npFoto){ const im=new Image(); im._id=j.zdjecie; im.src=npFoto; AR.imgs[j.kod]=im; } }
+    ["npNazwa","npStan","npMin","npMax"].forEach(id=>$(id).value=""); npFoto=""; $("npPrev").outerHTML='<div class="av big" id="npPrev" style="border-radius:12px">📷</div>';
+    say("✔ Dodano nowy produkt: "+nazwa+" – kod "+j.kod+(j.zdjErr?" (zdjęcie się nie zapisało – dodaj je w 🔮 AR)":""), "ok"); feedback(true);
+  }catch(e){ say("Brak połączenia – nie dodano.", "err"); feedback(false); }
+  finally{ b.disabled=false; b.textContent="➕ Dodaj nowy produkt"; }
+};
 $("adCode").addEventListener("change", adShowProd);
 $("adCode").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); adShowProd(); $("adPName").focus(); }});
 $("adSaveProd").onclick = async ()=>{
