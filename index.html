@@ -414,7 +414,7 @@
   <div id="przPanel" hidden>
     <div class="hint" style="margin:4px 0 8px">Przyszła dostawa? Sprawdź towar z dokumentem (WZ, faktura, list przewozowy), zrób zdjęcie dokumentu i wyślij. Mariusz zatwierdzi przyjęcie – stany zaktualizują się same.</div>
     <div class="tl">1. Zdjęcie dokumentu – każda strona osobno</div>
-    <label class="big ok filebtn" style="display:block;text-align:center">📷 Zrób zdjęcie dokumentu<input type="file" id="przFile" accept="image/*" capture="environment" hidden></label>
+    <label class="big ok filebtn" style="display:block;text-align:center">📷 Dodaj zdjęcia dokumentu<input type="file" id="przFile" accept="image/*" multiple hidden></label>
     <div id="przFotki" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
     <div class="tl">2. Uwagi (jeśli coś się nie zgadza)</div>
     <textarea id="przUwagi" rows="2" style="width:100%;font-size:16px;padding:10px;border:2px solid var(--line);border-radius:12px;font-family:inherit" placeholder="Np. brak 1 opakowania rękawiczek, pudełko uszkodzone, krótka data"></textarea>
@@ -503,7 +503,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1796712532";
+const APP_VERSION = "1797334715";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 // Przeładuj tylko na NOWSZĄ wersję (serwery GitHub przez chwilę potrafią oddawać starszy version.txt) i z adresem ?v=…,
 // żeby telefon nie wziął starej strony z pamięci podręcznej.
@@ -811,7 +811,7 @@ function setMode(m){
   if(m==="miejsca"){ drawLoc(); say(locPrompt()); }
   else if(m==="szukaj"){ say("Wpisz nazwę albo powiedz 🎤 – pokażę, gdzie leży. Na dole: 🔮 Przeglądaj półkę."); doSearch(); }
   else if(m==="zamow"){ zamDraw(); zamHistLoad(); say("Dodaj produkty (wpisz albo powiedz 🎤) i wyślij zamówienie. Lekarza wybierz tylko, jeśli zamówienie jest dla niego."); }
-  else if(m==="przyj"){ przDraw(); say("Zrób zdjęcie dokumentu dostawy i kliknij „Przyszło – wyślij”."); }
+  else if(m==="przyj"){ przDraw(); say("Dodaj zdjęcia dokumentu dostawy (aparat albo kilka z galerii) i kliknij „Przyszło – wyślij”."); }
   else if(m==="zglos"){ zglDraw(); say("Zgłoś usterkę: kto, gdzie (albo zeskanuj kod QR), co jest nie tak, zdjęcie."); }
   else say(st.co ? P(nextStep()) : "Zeskanuj kod kreskowy towaru, resztę wybierz na ekranie.");
 }
@@ -836,16 +836,19 @@ function przDraw(){
 $("przFotki").addEventListener("click",e=>{ const b=e.target.closest("button[data-d]"); if(!b) return; PRZ.fotki.splice(+b.dataset.d,1); przDraw(); });
 $("przUwagi").addEventListener("input",()=>{ PRZ.uwagi=$("przUwagi").value; });
 $("przFile").addEventListener("change", async e=>{
-  const f=e.target.files[0]; e.target.value=""; if(!f) return;
-  if(PRZ.fotki.length>=6){ say("Maksymalnie 6 zdjęć na jedną dostawę.", "err"); return; }
+  const fs=[...e.target.files]; e.target.value=""; if(!fs.length) return;   // aparat albo kilka zdjęć z galerii naraz
+  let ok=0;
+  for(const f of fs){
+  if(PRZ.fotki.length>=6){ say("Maksymalnie 6 zdjęć na jedną dostawę – dodano "+ok+".", "err"); break; }
   try{
     const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=URL.createObjectURL(f); });
     const k=Math.min(1, 1800/Math.max(img.width,img.height)), c=document.createElement("canvas");   // dokument musi być czytelny
     c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext("2d").drawImage(img,0,0,c.width,c.height);
     let q=0.8, d=c.toDataURL("image/jpeg",q); while(d.length>900000 && q>0.4){ q-=0.1; d=c.toDataURL("image/jpeg",q); }
-    PRZ.fotki.push(d); przDraw(); feedback(true);
-    say("Dodano zdjęcie "+PRZ.fotki.length+". Jeśli dokument ma więcej stron – zrób kolejne.", "ok");
-  }catch(err){ say("Nie udało się wczytać zdjęcia.", "err"); }
+    PRZ.fotki.push(d); przDraw(); ok++;
+  }catch(err){ say("Nie udało się wczytać jednego ze zdjęć.", "err"); }
+  }
+  if(ok){ feedback(true); say((ok>1?"Dodano "+ok+" zdjęcia":"Dodano zdjęcie")+" (razem "+PRZ.fotki.length+"). Jeśli dokument ma więcej stron – dodaj kolejne.", "ok"); }
 });
 async function przFlush(){
   if(!API || !przQ.length || przFlush.busy) return;
@@ -863,7 +866,7 @@ async function przFlush(){
 $("przSend").onclick=()=>{
   PRZ.kto = me() || PRZ.kto;   // odbiera osoba wybrana na górze aplikacji
   if(!PRZ.kto){ $("whoBox").hidden=false; say("Najpierw wybierz siebie (kto korzysta z tego telefonu).", "err"); feedback(false); return; }
-  if(!PRZ.fotki.length){ say("Zrób zdjęcie dokumentu.", "err"); feedback(false); return; }
+  if(!PRZ.fotki.length){ say("Dodaj zdjęcie dokumentu.", "err"); feedback(false); return; }
   const o={typ:"odbior", id:"o"+Date.now().toString(36), t:Date.now(), lokal:LOKAL, kto:PRZ.kto, uwagi:PRZ.uwagi||"", zdjecia:PRZ.fotki};
   przQ.push(o);
   try{ localStorage.setItem("vm_przQ", JSON.stringify(przQ)); }catch(e){ przQ.pop(); say("Za mało miejsca w telefonie na zdjęcia – zrób mniej zdjęć.", "err"); return; }
