@@ -209,6 +209,38 @@
   .cloc{font-size:13px;color:var(--acc);font-weight:700;margin-top:3px}
   .flash{animation:fl .35s}
   @keyframes fl{0%{background:#bbf7d0}100%{background:var(--card)}}
+  /* Kontrola v1 (podgląd) */
+  .kbox{background:#f9fafb;border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;font-size:14px}
+  .kbox summary{font-weight:700;cursor:pointer}
+  .kme{background:#eff6ff;border-color:#bfdbfe}.kopen{background:var(--okbg);border-color:#86efac}.kclosed{opacity:.75}
+  .kgab{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+  .kgab button{flex:1;min-width:56px;padding:12px 8px;border:2px solid var(--line);background:#fff;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer}
+  .kgab button.on{border-color:var(--acc);background:#eff6ff;color:var(--acc)}
+  .ktabs button{flex:1 1 30%;min-width:0;font-size:13px;padding:8px 6px}
+  .kfoto .row button.kodrz{background:var(--err);color:#fff;border-color:var(--err);font-weight:700}
+  #kMnKod{text-transform:uppercase}
+  #kMnKod::placeholder{text-transform:none}
+  .kl{align-self:center;font-size:14px;color:var(--mut);min-width:70px}
+  .klist{list-style:none;padding:0;margin:4px 0 8px}
+  .kit{display:flex;gap:8px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:6px}
+  .kit.kdone{background:#f0fdf4;border-color:#bbf7d0}
+  .ktx{flex:1;font-size:15px;line-height:1.3}
+  .ksub{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px;font-size:12px;color:var(--mut)}
+  .kbtn{flex:0 0 auto;width:48px;height:48px;border-radius:12px;border:2px solid var(--line);background:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .kbtn.on{background:var(--ok);border-color:var(--ok);color:#fff}
+  .knum{width:84px!important;margin:0!important;padding:10px!important;font-size:17px!important;text-align:center}
+  .ktxt{width:100%;margin-top:6px;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:15px;font-family:inherit}
+  .kit:has(.ktxt){flex-direction:column}
+  .kpom{border:0;background:none;color:var(--acc);font-size:12px;padding:2px 0;cursor:pointer;text-decoration:underline}
+  .kred{color:var(--err)} .kwarn{color:#b45309;font-weight:600;font-size:12px} .kok{color:var(--ok);font-weight:700;font-size:13px}
+  .kmini{width:56px;height:56px;object-fit:cover;border-radius:8px}
+  .kkod{text-align:center;background:#111827;color:#fff;border-radius:16px;padding:16px;margin:10px 0}
+  .kkod b{display:block;font-size:46px;letter-spacing:.25em;margin:6px 0;font-family:ui-monospace,monospace}
+  .kkod .hint{color:#d1d5db}
+  .ksesja{border-top:1px dashed var(--line);padding-top:8px;margin-top:8px}
+  .kfoto{display:flex;gap:8px;margin:8px 0;padding:6px;border-radius:10px;background:#fff;border:1px solid var(--line)}
+  .kfoto img{width:96px;height:96px;object-fit:cover;border-radius:8px}
+  .kfoto.ok{border-color:#86efac}.kfoto.nie{border-color:#fca5a5}
 </style>
 </head>
 <body>
@@ -282,7 +314,7 @@
       <div class="srow"><input id="adPass" type="password" inputmode="numeric" placeholder="Hasło" autocomplete="off"><button class="sm" id="adGo">Wejdź</button></div>
     </div>
     <div id="adBody" hidden>
-      <div class="adtabs" id="adTabs"><button data-t="loc">📍 Półki</button><button data-t="os">👤 Asysta</button><button data-t="lek">🩺 Lekarze</button><button data-t="foto">📷 Ze zdjęcia</button><button data-t="stan">📋 Inwentaryzacja</button><button data-t="prod">📦 Produkty</button><button data-t="wyd">🧾 Kontrola wydań</button><button data-t="zgl">🛠️ Zgłoś (test)</button></div>
+      <div class="adtabs" id="adTabs"><button data-t="loc">📍 Półki</button><button data-t="os">👤 Asysta</button><button data-t="lek">🩺 Lekarze</button><button data-t="foto">📷 Ze zdjęcia</button><button data-t="stan">📋 Inwentaryzacja</button><button data-t="prod">📦 Produkty</button><button data-t="wyd">🧾 Kontrola wydań</button><button data-t="zgl">🛠️ Zgłoś (test)</button><button data-t="kas">✅ Checklista asysty (test)</button><button data-t="kmn">🗂️ Menadżer (test)</button></div>
       <div id="adCamSlot"></div>
       <div class="adsec" data-adtab="map">
         <h3>🔗 Mapowanie kodów z opakowań</h3>
@@ -395,6 +427,17 @@
         <div class="tl">Albo zaznacz pojedyncze</div>
         <ul class="adlist" id="adWyd"><li class="hint">Ładowanie…</li></ul>
         <button class="sm danger wide" id="adDelSel">🗑 Usuń zaznaczone</button>
+      </div>
+      <div class="adsec" data-adtab="kas">
+        <h3>✅ Checklista asysty – podgląd v1.0</h3>
+        <div class="hint">Wersja do testu: zapisuje się tylko na tym telefonie, nic nie idzie na serwer. Kod do wypłaty też jest tylko testowy.</div>
+        <div id="kAs"></div>
+        <button class="sm danger wide" id="kAsReset">🗑 Usuń dane testowe checklist</button>
+      </div>
+      <div class="adsec" data-adtab="kmn">
+        <h3>🗂️ Menadżer – podgląd v1.0</h3>
+        <div class="hint">Wersja do testu: widzisz tylko checklisty zrobione na tym telefonie.</div>
+        <div id="kMn"></div>
       </div>
       <button class="sm cancel" id="adOut">Wyloguj z panelu</button>
     </div>
@@ -1355,6 +1398,8 @@ function adShowTab(t, quiet){
   for(const b of $("adTabs").querySelectorAll("button")) b.classList.toggle("on", b.dataset.t===t);
   for(const sec of document.querySelectorAll("[data-adtab]")) sec.hidden = sec.dataset.adtab!==t;
   if(mode==="admin") camVis();
+  if(t==="kas") try{ kAsDraw(); }catch(e){}
+  if(t==="kmn") try{ kMnDraw(); }catch(e){}
   if(quiet) return;
   if(t!=="ar") try{ arStopF(); }catch(e){}
   if(t==="foto"){ afDraw(); say("Zrób zdjęcie produktów i kliknij Rozpoznaj."); return; }
@@ -2172,5 +2217,6 @@ drawLokal(); askPerm(); arMount(); camVis(); if(mode==="zamow"){ zamDraw(); rend
 rows = LS.get("vm_rows", []);
 render(); drawLog(); status(); flush(); pull();
 </script>
+<script src="kontrola.js?v=1"></script>
 </body>
 </html>
