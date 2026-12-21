@@ -156,8 +156,12 @@ async function foto(file, okno){
 // ---------- wspólne rysowanie listy ----------
 function itemHtml(it, val, pref){
   const [id, txt, typ, kr] = it, v = val||{};
-  const done = v.ok || v.pom || (typ==="t" && v.ok!==undefined);
+  const done = gotowe(v);
   let right="";
+  if(v.nz){
+    const zd = v.nz.foto ? `<img class="kmini" src="${v.nz.foto.d}" alt="">${(v.nz.foto.fl||[]).map(f=>`<span class="kwarn">⚠ ${esc(f)}</span>`).join("")}` : `<label class="knzfoto">📷 Dodaj zdjęcie niezgodności<input type="file" accept="image/*" hidden data-k="${pref}|${id}|g"></label>`;
+    return `<li class="kit knz"><div class="ktx">${kr?'<b class="kred">●</b> ':""}${esc(txt)}<div class="knzop">✗ Niezgodne: ${esc(v.nz.opis)}</div><div class="ksub"><span>${hhmm(v.nz.t)}</span>${zd}<button class="kpom" data-k="${pref}|${id}|u">Cofnij</button></div></div><div class="kbtn kbx on">✗</div></li>`;
+  }
   if(typ==="c") right=`<button class="kbtn ${v.ok?"on":""}" data-k="${pref}|${id}|c">${v.ok?"✓":"○"}</button>`;
   if(typ==="f") right=`<label class="kbtn ${v.ok?"on":""}">${v.ok?"✓":"📷"}<input type="file" accept="image/*" hidden data-k="${pref}|${id}|f"></label>`;
   if(typ==="n") right=`<input class="knum" type="number" inputmode="decimal" step="0.1" value="${v.ok?esc(v.val):""}" placeholder="°C" data-k="${pref}|${id}|n">`;
@@ -166,12 +170,14 @@ function itemHtml(it, val, pref){
   if(typ==="n" && v.ok && (+v.val<2 || +v.val>8)) sub+=`<span class="kwarn">⚠ poza normą 2–8°C${+v.val>10?" – procedura awaryjna, zgłoś menadżerowi":""}</span>`;
   if(v.foto){ sub+=`<img class="kmini" src="${v.foto.d}" alt="">`; (v.foto.fl||[]).forEach(f=>sub+=`<span class="kwarn">⚠ ${esc(f)}</span>`); }
   if(v.pom) sub+=`<span class="kwarn">Pominięte: ${esc(v.pom)}</span>`;
-  const pom = (!v.ok && typ!=="t") ? `<button class="kpom" data-k="${pref}|${id}|p">Pomiń…</button>` : (v.pom ? `<button class="kpom" data-k="${pref}|${id}|u">Cofnij</button>` : "");
+  const pom = (!v.ok && !v.pom && typ!=="t") ? `<button class="kpom" data-k="${pref}|${id}|p">Pomiń…</button>` : (v.pom ? `<button class="kpom" data-k="${pref}|${id}|u">Cofnij</button>` : "");
+  const nzb = (!v.ok && !v.pom && typ!=="t") ? `<button class="kbtn kbx" data-k="${pref}|${id}|x" title="Niezgodne">✗</button>` : "";
   if(typ==="t") return `<li class="kit"><div class="ktx">${esc(txt)}</div><textarea class="ktxt" rows="2" data-k="${pref}|${id}|t" placeholder="np. brak kompresów, turbina 2 do serwisu">${esc(v.val||"")}</textarea></li>`;
-  return `<li class="kit ${done?"kdone":""} ${kr?"kkr":""}"><div class="ktx">${kr?'<b class="kred">●</b> ':""}${esc(txt)}<div class="ksub">${sub}${pom}</div></div>${right}</li>`;
+  return `<li class="kit ${done?"kdone":""} ${kr?"kkr":""}"><div class="ktx">${kr?'<b class="kred">●</b> ':""}${esc(txt)}<div class="ksub">${sub}${pom}</div></div><div class="kbtns">${right}${nzb}</div></li>`;
 }
-const zrobione = (L, vals) => L.filter(i=>i[2]!=="t").every(i=>{ const v=vals[i[0]]||{}; return v.ok || v.pom; });
-const ileZrob = (L, vals) => L.filter(i=>i[2]!=="t" && ((vals[i[0]]||{}).ok || (vals[i[0]]||{}).pom)).length + "/" + L.filter(i=>i[2]!=="t").length;
+const gotowe = v => !!(v && (v.ok || v.pom || (v.nz && v.nz.foto)));
+const zrobione = (L, vals) => L.filter(i=>i[2]!=="t").every(i=>gotowe(vals[i[0]]));
+const ileZrob = (L, vals) => L.filter(i=>i[2]!=="t" && gotowe(vals[i[0]])).length + "/" + L.filter(i=>i[2]!=="t").length + (L.some(i=>(vals[i[0]]||{}).nz) ? " · ✗ "+L.filter(i=>(vals[i[0]]||{}).nz).length+" niezgodne" : "");
 
 // ================= ASYSTA =================
 let kasStep = null;   // "koniec" gdy otwarty formularz zakończenia
@@ -251,6 +257,7 @@ function kMnSpr(){
       const all=[...L_START.map(i=>[i,s.start[i[0]]]), ...L_KONIEC.map(i=>[i,s.kon[i[0]]])];
       all.forEach(([i,v])=>{ if(!v) return;
         if(v.pom) h+=`<div class="kwarn">Pominięte ${i[0]}: ${esc(v.pom)}</div>`;
+        if(v.nz) h+=`<div class="kfoto nie">${v.nz.foto?`<img src="${v.nz.foto.d}" alt="">`:""}<div><div><b>${i[0]}</b> ${esc(i[1].split(" – ")[0])}</div><div class="kwarn">✗ Niezgodne: ${esc(v.nz.opis)}</div>${v.nz.foto?`<div class="hint">zdjęcie ${v.nz.foto.t?hhmm(v.nz.foto.t):"?"}</div>${(v.nz.foto.fl||[]).map(f=>`<div class="kwarn">⚠ ${esc(f)}</div>`).join("")}`:'<div class="kwarn">bez zdjęcia</div>'}<div class="hint">→ w zakładce Niezgodności</div></div></div>`;
         if(i[0]==="B18" && v.val) h+=`<div class="hint">📝 ${esc(v.val)}</div>`;
         if(v.foto){
           const oc=v.ocena||"";
@@ -268,9 +275,12 @@ function kMnSpr(){
   return h;
 }
 function kMnNz(){
-  if(!K.nz.length) return `<div class="kbox">Brak niezgodności. Powstają, gdy odrzucisz zdjęcie w „Sprawdzanie”.</div>`;
-  return K.nz.slice().reverse().map((n,ri)=>{ const i=K.nz.length-1-ri; const dni={krytyczna:1,"poważna":7,drobna:30}[n.kat]||7; const termin=new Date(n.t+dni*864e5);
-    return `<div class="kbox ${n.zamk?"kclosed":""}"><b>${esc(n.kat)}</b> · ${esc(n.co)}<div class="hint">${esc(n.kto)} · ${new Date(n.t).toLocaleDateString("pl-PL")} · termin ${termin.toLocaleDateString("pl-PL")}</div><div>${esc(n.kom)}</div>${n.zamk?'<div class="kok">✔ zamknięta</div>':`<button class="sm" data-nzz="${i}">Zamknij</button>`}</div>`; }).join("");
+  const lst=K.nz.map((n,i)=>[n,i]).filter(([n])=>!n.anul);
+  if(!lst.length) return `<div class="kbox">Brak niezgodności. Powstają, gdy ktoś oznaczy punkt ✗ albo gdy odrzucisz zdjęcie w „Sprawdzanie”.</div>`;
+  return lst.reverse().map(([n,i])=>{ const dni={krytyczna:1,"poważna":7,drobna:30}[n.kat]; const termin=dni?new Date(n.t+dni*864e5).toLocaleDateString("pl-PL"):"";
+    const kat = n.kat ? `<b>${esc(n.kat)}</b>` : `<b class="kwarn">do oceny</b>`;
+    const katBtn = (!n.kat && !n.zamk) ? `<div class="row"><button class="sm kodrz" data-nzk="${i}|krytyczna">Krytyczna 24 h</button><button class="sm" data-nzk="${i}|poważna">Poważna 7 dni</button><button class="sm" data-nzk="${i}|drobna">Drobna 30 dni</button></div>` : "";
+    return `<div class="kbox ${n.zamk?"kclosed":""}">${kat} · ${esc(n.co)}<div class="hint">${esc(n.kto)} · ${new Date(n.t).toLocaleDateString("pl-PL")}${termin?" · termin "+termin:""}${n.zrodlo?" · zgłoszone na liście":""}</div><div>${esc(n.kom)}</div>${n.foto?`<img class="kmini" src="${n.foto.d}" alt="" style="width:96px;height:96px;margin-top:6px">`:""}${katBtn}${n.zamk?'<div class="kok">✔ zamknięta</div>':(n.kat?`<button class="sm" data-nzz="${i}">Zamknij</button>`:"")}</div>`; }).join("");
 }
 
 // ---------- zdarzenia ----------
@@ -298,12 +308,17 @@ document.addEventListener("click", e=>{
       v.ocena="nie"; v.ocKom=kom; K.nz.push({t:Date.now(), kto:o, co:id+" "+ALL[id][1].split(" – ")[0]+" ("+s.gab+", "+d+")", kom, kat:{k:"krytyczna",d:"drobna"}[kat]||"poważna"});
     } else v.ocena="ok";
     save(); kMnDraw(); return; }
+  const nzk=e.target.closest("[data-nzk]"); if(nzk){ const [i,k]=nzk.dataset.nzk.split("|"); K.nz[+i].kat=k; K.nz[+i].t=K.nz[+i].t||Date.now(); save(); kMnDraw(); return; }
   const nzz=e.target.closest("[data-nzz]"); if(nzz){ K.nz[+nzz.dataset.nzz].zamk=Date.now(); save(); kMnDraw(); return; }
   const b=e.target.closest("button[data-k]"); if(!b || !b.closest("#kAs,#kMn")) return;
   const [pref,id,act]=b.dataset.k.split("|"), V=target(pref);
   if(act==="c"){ V[id] = V[id]&&V[id].ok ? {} : {ok:1, t:Date.now()}; }
   if(act==="p"){ const r=prompt("Powód pominięcia ("+id+"):"); if(!r) return; V[id]={pom:r, t:Date.now()}; }
-  if(act==="u"){ V[id]={}; }
+  if(act==="x"){ const r=prompt("Co jest niezgodne / niezrobione? ("+id+")"); if(!r) return;
+    const D=dzis(), a=("skx".includes(pref) && pref!=="x") ? aktSes() : null;
+    K.nz.push({t:Date.now(), kto:kto()||"menadżer", co:id+" "+ALL[id][1].split(" – ")[0]+(a?" ("+a.gab+", "+D+")":" ("+D+")"), kom:r, kat:"", zrodlo:1});
+    V[id]={nz:{opis:r, t:Date.now(), i:K.nz.length-1}}; say("Oznaczone jako niezgodne – dodaj zdjęcie.", "err"); }
+  if(act==="u"){ if(V[id]&&V[id].nz&&K.nz[V[id].nz.i]) K.nz[V[id].nz.i].anul=1; V[id]={}; }
   redraw(pref);
 });
 document.addEventListener("change", async e=>{
@@ -314,6 +329,10 @@ document.addEventListener("change", async e=>{
     const F=await foto(f, oknoFor(pref)); if(!F.d) return say("Nie udało się odczytać zdjęcia.", "err");
     K.hash[F.h]=(id+" "+dzis()); V[id]={ok:1, t:Date.now(), foto:F};
     say(F.fl.length ? "Zdjęcie zapisane, ale z uwagą: "+F.fl.join("; ") : "✓ Zdjęcie zapisane.", F.fl.length?"err":"ok"); }
+  if(act==="g"){ const f=el.files&&el.files[0]; if(!f || !V[id] || !V[id].nz) return; say("Zapisuję zdjęcie…");
+    const F=await foto(f, oknoFor(pref)); if(!F.d) return say("Nie udało się odczytać zdjęcia.", "err");
+    K.hash[F.h]=(id+" "+dzis()); V[id].nz.foto=F; if(K.nz[V[id].nz.i]) K.nz[V[id].nz.i].foto=F;
+    say("✓ Zdjęcie niezgodności zapisane – trafi do menadżera.", "ok"); }
   if(act==="n"){ const x=parseFloat(String(el.value).replace(",", ".")); V[id] = isNaN(x) ? {} : {ok:1, t:Date.now(), val:x}; }
   if(act==="t"){ V[id]={ok:1, val:el.value, t:Date.now()}; }
   redraw(pref);

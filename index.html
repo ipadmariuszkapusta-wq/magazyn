@@ -217,7 +217,7 @@
   .kgab button{flex:1;min-width:56px;padding:12px 8px;border:2px solid var(--line);background:#fff;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer}
   .kgab button.on{border-color:var(--acc);background:#eff6ff;color:var(--acc)}
   .ktabs button{flex:1 1 30%;min-width:0;font-size:13px;padding:8px 6px}
-  .kfoto .row button.kodrz{background:var(--err);color:#fff;border-color:var(--err);font-weight:700}
+  .row button.kodrz{background:var(--err);color:#fff;border-color:var(--err);font-weight:700}
   #kMnKod{text-transform:uppercase}
   #kMnKod::placeholder{text-transform:none}
   .kl{align-self:center;font-size:14px;color:var(--mut);min-width:70px}
@@ -231,6 +231,11 @@
   .knum{width:84px!important;margin:0!important;padding:10px!important;font-size:17px!important;text-align:center}
   .ktxt{width:100%;margin-top:6px;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:15px;font-family:inherit}
   .kit:has(.ktxt){flex-direction:column}
+  .kbtns{display:flex;gap:6px;flex:0 0 auto}
+  .kbx{color:var(--err);border-color:#fca5a5}.kbx.on{background:var(--err);border-color:var(--err);color:#fff}
+  .kit.knz{background:#fef2f2;border-color:#fca5a5}
+  .knzop{color:var(--err);font-weight:700;font-size:13px;margin-top:4px}
+  .knzfoto{display:inline-block;padding:8px 10px;border-radius:8px;background:var(--err);color:#fff;font-weight:700;font-size:13px;cursor:pointer}
   .kpom{border:0;background:none;color:var(--acc);font-size:12px;padding:2px 0;cursor:pointer;text-decoration:underline}
   .kred{color:var(--err)} .kwarn{color:#b45309;font-weight:600;font-size:12px} .kok{color:var(--ok);font-weight:700;font-size:13px}
   .kmini{width:56px;height:56px;object-fit:cover;border-radius:8px}
@@ -2217,6 +2222,6 @@ drawLokal(); askPerm(); arMount(); camVis(); if(mode==="zamow"){ zamDraw(); rend
 rows = LS.get("vm_rows", []);
 render(); drawLog(); status(); flush(); pull();
 </script>
-<script src="kontrola.js?v=1"></script>
+<script src="kontrola.js?v=2"></script>
 </body>
 </html>
