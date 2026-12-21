@@ -168,15 +168,18 @@ function kAsDraw(){
   const D=dzien(o), ses=D.sesje, akt=ses.find(s=>!s.koniecR);
   let h=`<div class="kbox kme">👤 <b>${esc(o)}</b> · ${new Date().toLocaleDateString("pl-PL",{weekday:"long",day:"numeric",month:"long"})}</div>`;
   // zamknięte gabinety
-  ses.filter(s=>s.koniecR).forEach(s=>{ h+=`<div class="kbox kclosed">✔ ${esc(s.gab)} · ${esc(s.startH)}–${esc(s.koniecH)} ${Math.abs(fromHM(s.startH,s.startR)-s.startR)>15*60e3||Math.abs(fromHM(s.koniecH,s.koniecR)-s.koniecR)>15*60e3?'<span class="kwarn">⚠ godzina poprawiona o >15 min</span>':""}</div>`; });
-  if(D.kod){
-    h+=`<div class="kkod"><div>Twój kod do wypłaty</div><b>${esc(D.kod)}</b><div class="hint">Podaj go w recepcji – wpisują go w potwierdzeniu pobrania pieniędzy.</div></div>`;
+  const od=D.kodOd||0, earlier=(D.dyz||[]).filter((x,i)=>!(D.kodOtw && i===D.dyz.length-1));
+  if(earlier.length) h+=`<div class="hint">Wcześniejsze dyżury dziś: ${earlier.map(x=>`kod <b>${esc(x.kod)}</b> (${hhmm(x.t)})`).join(", ")}</div>`;
+  ses.slice(D.kodOtw ? D.dyz[D.dyz.length-1].od : od).filter(s=>s.koniecR).forEach(s=>{ h+=`<div class="kbox kclosed">✔ ${esc(s.gab)} · ${esc(s.startH)}–${esc(s.koniecH)} ${Math.abs(fromHM(s.startH,s.startR)-s.startR)>15*60e3||Math.abs(fromHM(s.koniecH,s.koniecR)-s.koniecR)>15*60e3?'<span class="kwarn">⚠ godzina poprawiona o >15 min</span>':""}</div>`; });
+  if(D.kodOtw){
+    h+=`<div class="kkod"><div>Kod do wypłaty za dyżur</div><b>${esc(D.kod)}</b><div class="hint">Podaj go w recepcji – wpisują go w potwierdzeniu pobrania pieniędzy.</div></div>
+      <button class="big ok" id="kAsNowy">▶ Zaczynam nowy dyżur</button>`;
   } else if(!akt){
     h+=`<div class="kbox"><div class="tl">Zaczynam pracę w gabinecie</div>
       <div class="kgab">${GAB.map(g=>`<button data-gab="${g}" class="${kAsGab===g?"on":""}">${g}</button>`).join("")}</div>
       <div class="srow"><span class="kl">Godzina</span><input id="kAsStartH" type="time" value="${hhmm(Date.now())}"></div>
       <button class="big ok" id="kAsStart" ${kAsGab?"":"disabled"}>▶ Zaczynam pracę${kAsGab?" w "+kAsGab:""}</button></div>`;
-    if(ses.length) h+=`<button class="big" id="kAsDzien">🏁 Kończę dzień – pokaż kod</button>`;
+    if(ses.length>od) h+=`<button class="big" id="kAsDzien">🏁 Kończę dyżur – pokaż kod do wypłaty</button>`;
   } else {
     const kon = kasStep==="koniec" || akt.konOtw;
     h+=`<div class="kbox kopen">🟢 Pracuję w <b>${esc(akt.gab)}</b> od ${esc(akt.startH)}</div>`;
@@ -227,7 +230,7 @@ function kMnSpr(){
   if(!os.length) return h+`<div class="kbox">Brak checklist z tego dnia na tym telefonie.</div><div class="hint">Wersja podglądowa: menadżer widzi tylko to, co zrobiono na tym samym telefonie.</div>`;
   os.forEach(o=>{
     const D=dzien_[o];
-    h+=`<div class="kbox"><div class="tl">👤 ${esc(o)} ${D.kod?`· kod <b>${esc(D.kod)}</b>`:'· <span class="kwarn">bez kodu</span>'}</div>`;
+    h+=`<div class="kbox"><div class="tl">👤 ${esc(o)} ${(D.dyz&&D.dyz.length)?"· kody: "+D.dyz.map(x=>`<b>${esc(x.kod)}</b>`).join(", "):""}${D.sesje.length>(D.kodOd||0)?' · <span class="kwarn">dyżur bez kodu</span>':""}</div>`;
     D.sesje.forEach((s,si)=>{
       const flags=[];
       if(Math.abs(fromHM(s.startH,s.startR)-s.startR)>15*60e3) flags.push(`start wpisany ${s.startH}, kliknięty ${hhmm(s.startR)}`);
@@ -276,7 +279,10 @@ document.addEventListener("click", e=>{
     if(D.sesje.some(s=>!s.koniecR)) return say("Najpierw zamknij gabinet.", "err");
     if(D.ster && !zrobione(L_STER, D.ster)) return say("Dokończ listę 🧪 Sterylizacja i chłodziarka.", "err");
     let k; do{ k=Array.from({length:4},()=>KOD_ZN[Math.floor(Math.random()*KOD_ZN.length)]).join(""); }while(K.kody[k]);
-    D.kod=k; K.kody[k]={kto:o, d:dzis(), t:Date.now()}; save(); kAsDraw(); say("🏁 Dzień zakończony. Kod do wypłaty: "+k, "ok"); return; }
+    if(D.sesje.length<=(D.kodOd||0)) return say("W tym dyżurze nie ma jeszcze żadnego gabinetu.", "err");
+    D.dyz=D.dyz||[]; D.dyz.push({kod:k, t:Date.now(), od:D.kodOd||0, do:D.sesje.length});
+    D.kod=k; D.kodOtw=true; D.kodOd=D.sesje.length; K.kody[k]={kto:o, d:dzis(), t:Date.now()}; save(); kAsDraw(); say("🏁 Dyżur zakończony. Kod do wypłaty: "+k, "ok"); return; }
+  if(e.target.id==="kAsNowy"){ const D=dzien(kto()); D.kodOtw=false; save(); kAsDraw(); say("Nowy dyżur – wybierz gabinet.", "ok"); return; }
   if(e.target.id==="kAsSter"){ dzien(kto()).ster={}; save(); kAsDraw(); return; }
   if(e.target.id==="kAsReset"){ if(!confirm("Usunąć wszystkie dane testowe checklist z tego telefonu?")) return; K={dni:{}, md:{}, kody:{}, hash:{}, nz:[]}; save(); kAsDraw(); kMnDraw(); say("Dane testowe usunięte.", "ok"); return; }
   const km=e.target.closest("[data-km]"); if(km){ kmTab=km.dataset.km; LS.set("vm_k1tab",kmTab); kMnDraw(); return; }
