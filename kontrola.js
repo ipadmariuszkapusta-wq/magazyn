@@ -9,47 +9,27 @@ const KOD_ZN = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // bez O/0 i I/1
 
 // d: c = odhaczenie, f = zdjęcie, n = liczba, t = tekst;  k: krytyczne
 const L_START = [
-  ["A1","Czysta odzież robocza, bez biżuterii, higiena rąk","c"],
-  ["A2","Sprzątanie końcowe z poprzedniego dnia potwierdzone (F‑11) i gabinet faktycznie czysty","c",1],
-  ["A3","Mydło, preparat do rąk, ręczniki dostępne","c"],
-  ["A4","ŚOI i bariery dostępne","c"],
-  ["A5","Pojemniki na odpady oznaczone i poniżej 2/3","c",1],
-  ["A6","Pojemnik na ostre stabilny i poniżej 2/3","c",1],
-  ["A7","Worek na odpady opisany datą i godziną otwarcia – zdjęcie etykiety","f",1],
-  ["A8","Linie wodne przepłukane (2 min)","c",1],
-  ["A9","Materiały do pierwszego pacjenta ważne i nienaruszone","c"],
-  ["A10","Urządzenia uruchomione bez błędów i wycieków (usterka = STOP i zgłoszenie)","c",1],
-  ["A11","Gabinet gotowy do pracy","c"]
+  ["P1","Gabinet czysty po sprzątaniu (F‑11); mydło, preparat do rąk, ręczniki, ŚOI i bariery są","c",1],
+  ["P2","Odpady: nowy worek opisany datą i godziną, pojemnik na ostre stabilny i poniżej 2/3 – zdjęcie","f",1],
+  ["P3","Unit uruchomiony bez błędów i wycieków, linie wodne przepłukane 2 min","c",1],
+  ["P4","Materiały do pierwszego pacjenta ważne i nienaruszone","c"]
 ];
 const L_KONIEC = [
-  ["B1","Wszystkie użyte narzędzia przekazane do dekontaminacji, w gabinecie nie ma brudnych narzędzi","c",1],
-  ["B2","Końcówki, kątnice i prostnice przekazane do przygotowania","c",1],
-  ["B3","Zużyte materiały jednorazowe i bariery usunięte","c"],
-  ["B4","Odpady posegregowane, worki nieprzepełnione","c"],
-  ["B5","Worki do 2/3 zamknięte, opisane, w chłodziarce – zdjęcie etykiety (albo „Pomiń”, jeśli worek nie był zamykany)","f",1],
-  ["B6","Pojemnik na ostre sprawdzony; przy 2/3 zamknięty i wymieniony","c",1],
-  ["B7","Fotel, lampa, uchwyty, stoliki, blaty zdezynfekowane – zdjęcie stanowiska","f",1],
-  ["B8","Klawiatura, mysz, panel sterowania zdezynfekowane","c"],
-  ["B9","Spluwaczka i system ssący oczyszczone i zdezynfekowane","c",1],
-  ["B10","Pompa umyta i wyczyszczona","c"],
-  ["B11","Linie wodne zabezpieczone lub przepłukane wg instrukcji unitu","c"],
-  ["B12","Materiały i preparaty zamknięte, odłożone na miejsce","c"],
-  ["B13","Uszkodzone, otwarte lub przeterminowane materiały odseparowane","c"],
-  ["B14","Fotel / unit wyłączony – zdjęcie","f",1],
-  ["B15","Klimatyzacja wyłączona","c"],
-  ["B16","Kompresor odpowietrzony","c"],
-  ["B17","Odzież skażona w zamkniętym worku do prania","c"],
-  ["B19","Sprzęt wędrujący oddany na swoje miejsce","c"],
-  ["B20","Sprzęt na baterie poniżej 50% na stacji ładowania G2/G3","c"],
-  ["B21","Palodent i wiertła oddane (recepcja / sterylizacja)","c"],
-  ["B18","Dla kolejnej zmiany: braki, awarie, kwarantanna (może zostać puste)","t"]
+  ["K1","Narzędzia, końcówki, kątnice i prostnice przekazane do sterylizacji – nic brudnego nie zostało","c",1],
+  ["K2","Stanowisko zdezynfekowane: fotel, lampa, blaty, spluwaczka, ssak, pompa – zdjęcie","f",1],
+  ["K3","Odpady: worek zamknięty przy 2/3 i opisany (w chłodziarce), pojemnik na ostre poniżej 2/3 – zdjęcie","f",1],
+  ["K4","Unit / fotel i klimatyzacja wyłączone – zdjęcie","f",1],
+  ["K5","Komputer wyłączony, klawiatura i mysz zdezynfekowane – zdjęcie","f"],
+  ["K6","Porządek: sprzęt, Palodent i wiertła oddane, baterie <50% na ładowarce, materiały odłożone, przeterminowane odseparowane, odzież skażona w worku","c"],
+  ["K7","Dla kolejnej zmiany: braki, awarie, kwarantanna (może zostać puste)","t"]
 ];
 const L_STER = [
   ["S1","Rano: test Bowie‑Dicka / test próżni przed pierwszym cyklem – zdjęcie wydruku","f",1],
   ["S2","Rano: temperatura chłodziarki odpadów (°C, norma 2–8)","n",1],
   ["S3","Cykle sterylizacji wpisane (nr, program, parametry, wskaźnik, pakiety suche) – zdjęcie wydruku ostatniego cyklu","f",1],
   ["S4","Wieczorem: temperatura chłodziarki odpadów (°C)","n",1],
-  ["S5","Strefy brudna / czysta / sterylna uporządkowane, pakiety sterylne przechowywane prawidłowo","c"]
+  ["S5","Strefy brudna / czysta / sterylna uporządkowane, pakiety sterylne przechowywane prawidłowo","c"],
+  ["S6","Wieczorem: kompresor odpowietrzony","c"]
 ];
 const L_MD = [
   ["M1","Kto pracował i czy wszystkie checklisty są zrobione (zakładka Sprawdzanie)","c"],
@@ -258,7 +238,7 @@ function kMnSpr(){
       all.forEach(([i,v])=>{ if(!v) return;
         if(v.pom) h+=`<div class="kwarn">Pominięte ${i[0]}: ${esc(v.pom)}</div>`;
         if(v.nz) h+=`<div class="kfoto nie">${v.nz.foto?`<img src="${v.nz.foto.d}" alt="">`:""}<div><div><b>${i[0]}</b> ${esc(i[1].split(" – ")[0])}</div><div class="kwarn">✗ Niezgodne: ${esc(v.nz.opis)}</div>${v.nz.foto?`<div class="hint">zdjęcie ${v.nz.foto.t?hhmm(v.nz.foto.t):"?"}</div>${(v.nz.foto.fl||[]).map(f=>`<div class="kwarn">⚠ ${esc(f)}</div>`).join("")}`:'<div class="kwarn">bez zdjęcia</div>'}<div class="hint">→ w zakładce Niezgodności</div></div></div>`;
-        if(i[0]==="B18" && v.val) h+=`<div class="hint">📝 ${esc(v.val)}</div>`;
+        if(i[0]==="K7" && v.val) h+=`<div class="hint">📝 ${esc(v.val)}</div>`;
         if(v.foto){
           const oc=v.ocena||"";
           h+=`<div class="kfoto ${oc}"><img src="${v.foto.d}" alt=""><div><div><b>${i[0]}</b> ${esc(i[1].split(" – ")[0])}</div><div class="hint">zrobione ${v.foto.t?hhmm(v.foto.t):"?"} · wysłane ${hhmm(v.foto.wys)}</div>
