@@ -130,6 +130,9 @@
   #meAv .av{width:34px;height:34px;font-size:13px;flex:0 0 auto;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
   #meAv{display:inline-flex;vertical-align:middle;margin-right:6px}
   .zh{list-style:none;padding:0;margin:6px 0}
+  .zleg{margin:4px 0 8px;font-size:14px;color:#374151} .zleg summary{cursor:pointer;color:var(--acc);font-weight:600}
+  .zleg div{margin:6px 0;line-height:1.4} .zleg .zs{display:inline-block;min-width:118px;margin-right:6px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#f3f4f6}
+  .zleg .zs.w{background:#eff6ff;color:#1d4ed8} .zleg .zs.z{background:#fef3c7;color:#92400e} .zleg .zs.d{background:#dcfce7;color:#166534} .zleg .zs.x{background:#fee2e2;color:#991b1b}
   .zh>li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#fff}
   .zh .zt{font-size:13px;color:#6b7280;margin-bottom:4px}
   .zh .zp{display:flex;gap:8px;align-items:baseline;justify-content:space-between;padding:3px 0;font-size:15px}
@@ -468,6 +471,14 @@
     <button class="big ok" id="zamSend">📨 Wyślij zamówienie</button>
     <button class="sm cancel" id="zamClear" style="margin-top:8px">Wyczyść</button>
     <h2 style="margin-top:22px">Historia zamówień <span class="hint" style="font-weight:400">(ostatnie 2 tygodnie)</span></h2>
+    <details class="zleg"><summary>Co znaczą statusy?</summary>
+      <div><span class="zs w">📨 wysłane</span> zamówienie doszło z telefonu, ale admin jeszcze go nie przejrzał.</div>
+      <div><span class="zs w">📝 przyjęte</span> admin wpisał je na listę „do zamówienia”. Czeka, aż zostanie zamówione u dostawcy.</div>
+      <div><span class="zs z">🚚 zamówione</span> zamówione u dostawcy (z datą), czeka na dostawę.</div>
+      <div><span class="zs d">✅ dostarczone</span> przyszło i jest w magazynie.</div>
+      <div><span class="zs x">✖ anulowane</span> nie będzie zamawiane (odrzucone albo pomyłka).</div>
+      <div><span class="zs w">⏳ czeka na internet</span> jeszcze nie wyszło z telefonu.</div>
+    </details>
     <ul class="zh" id="zamHist"><li class="hint">Wczytuję…</li></ul>
   </div>
 
@@ -573,7 +584,7 @@
 let camLock = false;   // aparat zatrzymany po odczycie
 let KOMP = (()=>{ try{ return JSON.parse(localStorage.getItem("vm_komProd"))||{}; }catch(e){ return {}; } })();   // uwagi do produktów: {kod:[{t,kto,kiedy}]}
 const kUw = k => (KOMP[k]||[]).map(u=>`<span class="kuw">⚠ ${esc(u.t)}${u.kto?` <i>– ${esc(u.kto)}</i>`:""}</span>`).join("");
-const APP_VERSION = "1798459393";
+const APP_VERSION = "1798654614";
 // automatyczne odświeżenie, gdy pojawi się nowa wersja aplikacji
 // Przeładuj tylko na NOWSZĄ wersję (serwery GitHub przez chwilę potrafią oddawać starszy version.txt) i z adresem ?v=…,
 // żeby telefon nie wziął starej strony z pamięci podręcznej.
